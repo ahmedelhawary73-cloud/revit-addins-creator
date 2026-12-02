@@ -1,0 +1,29 @@
+using System;
+using System.Windows;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    public static class PaneIds
+    {
+        /// <summary>Never change this GUID after release (Revit stores the pane layout by id).</summary>
+        public static readonly DockablePaneId MainPane = new DockablePaneId(new Guid("__PANE_GUID__"));
+    }
+
+    /// <summary>Hands the WPF panel to Revit's docking framework.</summary>
+    public class PaneProvider : IDockablePaneProvider
+    {
+        private readonly FrameworkElement _content;
+
+        public PaneProvider(FrameworkElement content)
+        {
+            _content = content;
+        }
+
+        public void SetupDockablePane(DockablePaneProviderData data)
+        {
+            data.FrameworkElement = _content;
+            data.InitialState = new DockablePaneState { DockPosition = DockPosition.Right };
+        }
+    }
+}

@@ -1,0 +1,45 @@
+using System;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Base class of EVERY external command. Logs start/finish, catches and logs every exception,
+    /// and turns user cancellation into Result.Cancelled.
+    /// Derive, put [Transaction(TransactionMode.Manual)] on the derived class, implement Run().
+    /// Model changes MUST go through RevitTx.Run / RevitTx.RunGroup so the whole command is ONE Ctrl+Z.
+    /// </summary>
+    public abstract class CommandBase : IExternalCommand
+    {
+        protected virtual string CommandName
+        {
+            get { return GetType().Name; }
+        }
+
+        protected abstract Result Run(UIApplication uiApp, ref string message, ElementSet elements);
+
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            string name = CommandName;
+            Logger.Info("Command '" + name + "' started");
+            try
+            {
+                Result result = Run(commandData.Application, ref message, elements);
+                Logger.Info("Command '" + name + "' finished: " + result);
+                return result;
+            }
+            catch (Autodesk.Revit.Exceptions.OperationCanceledException)
+            {
+                Logger.Info("Command '" + name + "' cancelled by the user");
+                return Result.Cancelled;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Command '" + name + "' failed", ex);
+                message = ex.Message + "\n\nDetails were written to the log file:\n" + Logger.LogFilePath;
+                return Result.Failed;
+            }
+        }
+    }
+}

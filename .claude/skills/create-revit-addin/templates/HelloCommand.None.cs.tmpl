@@ -1,0 +1,25 @@
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>Sample command (no UI): shows version information. Replace with real features.</summary>
+    [Transaction(TransactionMode.Manual)]
+    public class HelloCommand : CommandBase
+    {
+        protected override Result Run(UIApplication uiApp, ref string message, ElementSet elements)
+        {
+            UIDocument uiDoc = uiApp.ActiveUIDocument;
+            string docTitle = uiDoc != null ? uiDoc.Document.Title : "(no document open)";
+
+            TaskDialog.Show(ExtApp.ProductName,
+                "Built for Revit " + MultiMethod.RevitYear + " (" + MultiMethod.TargetRuntime + ")\n" +
+                "Document: " + docTitle);
+
+            // Model changes go through RevitTx so the command is ONE Ctrl+Z:
+            //   RevitTx.Run(uiDoc.Document, "My change", doc => { ... });
+            return Result.Succeeded;
+        }
+    }
+}

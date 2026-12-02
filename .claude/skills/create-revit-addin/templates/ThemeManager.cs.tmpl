@@ -1,0 +1,89 @@
+using System;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace __NAMESPACE__
+{
+    public enum ThemeMode
+    {
+        /// <summary>Follow Revit's UI theme (Revit 2024+), otherwise the Windows app theme.</summary>
+        Auto,
+        Light,
+        Dark
+    }
+
+    /// <summary>
+    /// Light / dark theming for every WPF window and panel of the add-in.
+    ///   - Colors live in UI\Themes\Light.xaml and Dark.xaml (brush keys "Theme.*"); control styles in Styles.xaml.
+    ///   - XAML uses {DynamicResource Theme.Background} etc. - never hard-coded colors.
+    ///   - Every window / panel constructor calls ThemeManager.Apply(this) right after InitializeComponent().
+    ///   - Change ThemeManager.Mode at runtime (Auto / Light / Dark) before opening a window.
+    /// Styled controls: Window/UserControl surface, TextBlock, Label, Button, TextBox, CheckBox.
+    /// Add styles for further controls (ComboBox, DataGrid, ...) to Styles.xaml.
+    /// </summary>
+    public static class ThemeManager
+    {
+        private const string MarkerKey = "Theme.Marker";
+
+        public static ThemeMode Mode { get; set; } = ThemeMode.__THEME__;
+
+        public static bool IsDark
+        {
+            get
+            {
+                switch (Mode)
+                {
+                    case ThemeMode.Dark: return true;
+                    case ThemeMode.Light: return false;
+                    default:
+                        bool? revitDark = null;
+                        try { revitDark = MultiMethod.IsRevitDarkTheme(); }
+                        catch (Exception) { }
+                        return revitDark ?? WindowsAppsUseDarkTheme();
+                }
+            }
+        }
+
+        public static void Apply(FrameworkElement element)
+        {
+            if (element == null) return;
+            try
+            {
+                var merged = element.Resources.MergedDictionaries;
+                for (int i = merged.Count - 1; i >= 0; i--)
+                {
+                    if (merged[i].Contains(MarkerKey)) merged.RemoveAt(i);
+                }
+                merged.Add(Load(IsDark ? "dark" : "light"));
+                merged.Add(Load("styles"));
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Theme could not be applied: " + ex.Message);
+            }
+        }
+
+        private static ResourceDictionary Load(string name)
+        {
+            string assembly = typeof(ThemeManager).Assembly.GetName().Name;
+            var uri = new Uri("/" + assembly + ";component/ui/themes/" + name + ".xaml", UriKind.Relative);
+            return (ResourceDictionary)Application.LoadComponent(uri);
+        }
+
+        private static bool WindowsAppsUseDarkTheme()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object value = key != null ? key.GetValue("AppsUseLightTheme") : null;
+                    return value is int && (int)value == 0;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+}

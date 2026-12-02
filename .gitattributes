@@ -1,0 +1,11 @@
+# Normalise text files; keep the Visual Studio file formats on Windows line endings
+* text=auto
+*.sln text eol=crlf
+*.wxs text eol=crlf
+*.wixproj text eol=crlf
+
+# Binary files
+*.dll binary
+*.ico binary
+*.png binary
+*.msi binary

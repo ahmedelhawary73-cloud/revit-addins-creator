@@ -1,0 +1,49 @@
+using System.Windows.Interop;
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Sample command: opens a MODELESS WPF window (stays open while the user works in Revit).
+    /// Revit API calls from the window go through RevitActionHandler (ExternalEvent).
+    /// </summary>
+    [Transaction(TransactionMode.Manual)]
+    public class HelloCommand : CommandBase
+    {
+        private static MainWindow _window;
+        private static RevitActionHandler _handler;
+
+        protected override Result Run(UIApplication uiApp, ref string message, ElementSet elements)
+        {
+            if (_window != null && _window.IsLoaded)
+            {
+                _window.Activate();
+                return Result.Succeeded;
+            }
+
+            UIDocument uiDoc = uiApp.ActiveUIDocument;
+            string docTitle = uiDoc != null ? uiDoc.Document.Title : "(no document open)";
+            int selected = 0;
+            string firstId = "-";
+            if (uiDoc != null)
+            {
+                var ids = uiDoc.Selection.GetElementIds();
+                selected = ids.Count;
+                foreach (ElementId id in ids)
+                {
+                    firstId = MultiMethod.GetIdValue(id).ToString();
+                    break;
+                }
+            }
+
+            if (_handler == null) _handler = RevitActionHandler.Create();   // must be created in an API context
+
+            _window = new MainWindow(docTitle, selected, firstId, _handler);
+            new WindowInteropHelper(_window).Owner = uiApp.MainWindowHandle;
+            _window.Show();
+            return Result.Succeeded;
+        }
+    }
+}

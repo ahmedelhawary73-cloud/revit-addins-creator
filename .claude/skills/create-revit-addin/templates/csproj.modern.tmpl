@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>__TFM__</TargetFramework>
+    <!-- The ONLY version-specific setting. The R20xx compile symbols are generated from it in Directory.Build.targets. -->
+    <RevitYear>__YEAR__</RevitYear>
+  </PropertyGroup>
+
+  <!-- Revit API / UI from "Revit Api References\__YY__" - referenced, never copied to output -->
+  <ItemGroup>
+__REFS__
+  </ItemGroup>
+
+  <!-- On .NET 8+ these are NuGet packages, not framework references -->
+  <ItemGroup>
+__PACKAGES__
+  </ItemGroup>
+
+  <!-- ALL code, XAML and resources live in the shared project. This project has no .cs / .xaml files. -->
+  <Import Project="..\__PREFIX__.SharedProject\__PREFIX__.SharedProject.projitems" Label="Shared" />
+
+</Project>

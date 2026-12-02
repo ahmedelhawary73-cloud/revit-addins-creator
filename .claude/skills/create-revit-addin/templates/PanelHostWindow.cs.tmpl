@@ -1,0 +1,42 @@
+using System.Windows;
+using System.Windows.Interop;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Hosts the dockable panel's content in a normal modeless window. Used when the dockable pane is not
+    /// registered - typically when the DLL was loaded with Add-In Manager, where RegisterDockablePane is not allowed.
+    /// </summary>
+    public sealed class PanelHostWindow : Window
+    {
+        private static PanelHostWindow _instance;
+        private static RevitActionHandler _handler;
+
+        public static void ShowFor(UIApplication uiApp)
+        {
+            if (_instance != null && _instance.IsLoaded)
+            {
+                _instance.Activate();
+                return;
+            }
+
+            if (_handler == null) _handler = RevitActionHandler.Create();   // must be created in an API context
+
+            _instance = new PanelHostWindow(new MainPanel(_handler));
+            new WindowInteropHelper(_instance).Owner = uiApp.MainWindowHandle;
+            _instance.Show();
+        }
+
+        private PanelHostWindow(FrameworkElement content)
+        {
+            Title = ExtApp.ProductName + " (panel in a window)";
+            Width = 360;
+            Height = 560;
+            ShowInTaskbar = false;
+            Content = content;
+            ThemeManager.Apply(this);
+            SetResourceReference(BackgroundProperty, "Theme.Background");
+        }
+    }
+}

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-ui="__UITYPE__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__PRODUCT__ - UI preview</title>
+<!--
+  UI PREVIEW TEMPLATE (self-contained: no internet, no build). Created by New-UiPreview.ps1.
+  The AI agent edits the marked "EDIT HERE" parts into a faithful mock-up of the real window / panel / ribbon:
+  real labels, units, default values, buttons, disabled states, status messages, light and dark theme.
+  Make it interactive where that explains the behaviour (a field or slider that redraws a drawing,
+  buttons that change the status line). The user opens this file in a browser, reviews it and approves or asks for changes.
+-->
+<style>
+  :root {
+    --page:#e9ecf0; --bg:#f5f6f8; --surface:#ffffff; --fg:#1f2328; --muted:#656d76; --border:#d0d7de;
+    --accent:#0969da; --hover:#eaeef2; --pressed:#d0d7de; --disabled:#9aa3ad; --ok:#1a7f37; --danger:#cf222e;
+  }
+  [data-theme="dark"] {
+    --page:#141517; --bg:#1e1f22; --surface:#2b2d30; --fg:#e6e8eb; --muted:#9da3ab; --border:#43464a;
+    --accent:#4c9aff; --hover:#383b40; --pressed:#4a4e54; --disabled:#6b7077; --ok:#3fb950; --danger:#ff7b72;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; font:13px "Segoe UI", system-ui, sans-serif; background:var(--page); color:var(--fg); }
+  .toolbar { display:flex; gap:12px; align-items:center; margin-bottom:16px; color:var(--muted); }
+  .toolbar b { color:var(--fg); font-weight:600; }
+  .frame { width:__WIDTH__px; max-width:100%; background:var(--bg); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .titlebar { padding:8px 12px; background:var(--surface); border-bottom:1px solid var(--border); font-weight:600; display:flex; justify-content:space-between; }
+  .titlebar span { color:var(--muted); font-weight:400; }
+  .content { padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .label { color:var(--muted); margin-bottom:6px; }
+  .row { display:flex; align-items:center; gap:8px; margin:4px 0; }
+  .grid { display:grid; grid-template-columns:90px 1fr 48px; gap:6px 10px; align-items:center; }
+  .hint { font-size:11px; color:var(--muted); margin-top:4px; }
+  .canvas { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:6px; }
+  .status { color:var(--muted); min-height:32px; }
+  .footer { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; }
+  input[type=text], select { background:var(--surface); color:var(--fg); border:1px solid var(--border); border-radius:4px; padding:4px 6px; font:inherit; }
+  input[type=text] { width:64px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  button { background:var(--surface); color:var(--fg); border:1px solid var(--border); border-radius:4px; padding:6px 12px; font:inherit; cursor:pointer; }
+  button:hover:not(:disabled) { background:var(--hover); }
+  button:active:not(:disabled) { background:var(--pressed); }
+  button:disabled { color:var(--disabled); cursor:default; }
+  button.primary { background:var(--accent); color:var(--surface); border-color:var(--accent); }
+  .btnrow { display:flex; gap:8px; } .btnrow > button { flex:1; }
+  /* ribbon mock-up (used when the add-in has no UI of its own) */
+  .ribbon { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:0; width:640px; max-width:100%; }
+  .tabs { display:flex; gap:2px; background:var(--bg); padding:6px 8px 0; border-bottom:1px solid var(--border); }
+  .tab { padding:6px 14px; border:1px solid transparent; border-bottom:none; border-radius:6px 6px 0 0; color:var(--muted); }
+  .tab.on { background:var(--surface); border-color:var(--border); color:var(--fg); }
+  .panelrow { display:flex; gap:0; padding:10px; }
+  .rpanel { border-right:1px solid var(--border); padding:0 14px; } .rpanel:last-child { border-right:none; }
+  .rbtns { display:flex; gap:8px; } .rbtn { width:64px; text-align:center; padding:6px 4px; border:1px solid var(--border); border-radius:6px; background:var(--bg); }
+  .rname { text-align:center; color:var(--muted); font-size:11px; margin-top:6px; }
+  [data-ui="None"] #window-mock { display:none; }
+  [data-ui]:not([data-ui="None"]) #ribbon-mock { display:none; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <b>__PRODUCT__</b> - UI preview (__UITYPE__)
+  <button id="theme">Switch to dark theme</button>
+  <span>Illustrative: nothing here talks to Revit.</span>
+</div>
+
+<!-- ============================ WINDOW / PANEL MOCK-UP (Window, Modeless, Dockable) ============================ -->
+<div id="window-mock" class="frame">
+  <div class="titlebar">__PRODUCT__ <span>__UITYPE__</span></div>
+  <div class="content">
+
+    <!-- EDIT HERE: replace the sample controls with the real ones (labels, units, defaults) -->
+    <div>
+      <div class="label">Section title</div>
+      <label class="row"><input type="radio" name="scope" checked> Option one</label>
+      <label class="row"><input type="radio" name="scope"> Option two</label>
+    </div>
+
+    <div>
+      <div class="label">Value (units)</div>
+      <div class="row"><input type="text" id="size" value="40"> mm
+        <label class="row" style="margin-left:12px"><input type="checkbox" id="on" checked> Enabled</label></div>
+      <div class="hint">Short explanation of limits and units.</div>
+    </div>
+
+    <div class="canvas"><!-- EDIT HERE: drawing / list / table that responds to the controls -->
+      <svg id="drawing" viewBox="0 0 300 120" width="100%" role="img" aria-label="Illustrative drawing"></svg>
+    </div>
+
+    <div class="btnrow">
+      <button id="main" class="primary">Main action</button>
+      <button id="second" disabled>Second action (disabled until the main action ran)</button>
+    </div>
+    <div class="status" id="status">Ready.</div>
+    <div class="footer"><span>Open log</span><span>Revit 20xx  v1.0.0</span></div>
+    <!-- END EDIT HERE -->
+
+  </div>
+</div>
+
+<!-- ============================ RIBBON MOCK-UP (no-UI add-ins) ============================ -->
+<div id="ribbon-mock" class="ribbon">
+  <div class="tabs"><div class="tab">Architecture</div><div class="tab on">__VENDOR_TAB__</div><div class="tab">Manage</div></div>
+  <div class="panelrow">
+    <div class="rpanel"><div class="rbtns"><div class="rbtn">Command<br>one</div><div class="rbtn">Open<br>Log</div></div><div class="rname">__PRODUCT__</div></div>
+  </div>
+</div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  // theme toggle (the real add-in follows Revit / Windows; show both themes to the user)
+  $('theme').onclick = function () {
+    var dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    $('theme').textContent = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  };
+  function setStatus(text) { $('status').textContent = text; }
+
+  // EDIT HERE: behaviour of the mock-up - redraw the drawing from the controls, enable/disable buttons, show the real status texts
+  $('main').onclick = function () { setStatus('Done: sample result. One Ctrl+Z undoes it.'); $('second').disabled = false; };
+  $('second').onclick = function () { setStatus('Second action done.'); $('second').disabled = true; };
+</script>
+</body>
+</html>

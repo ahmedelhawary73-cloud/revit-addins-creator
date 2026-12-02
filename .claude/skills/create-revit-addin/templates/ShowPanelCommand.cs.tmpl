@@ -1,0 +1,38 @@
+using System;
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Ribbon button that shows / hides the dockable panel.
+    /// A dockable pane can only be registered while Revit starts. When it is not registered (the DLL was loaded
+    /// with Add-In Manager for a test) the same panel opens in a normal window instead.
+    /// </summary>
+    [Transaction(TransactionMode.Manual)]
+    public class ShowPanelCommand : CommandBase
+    {
+        protected override Result Run(UIApplication uiApp, ref string message, ElementSet elements)
+        {
+            DockablePane pane = null;
+            try
+            {
+                pane = uiApp.GetDockablePane(PaneIds.MainPane);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("The dockable pane is not registered (" + ex.Message + ") - showing the panel in a window instead.");
+            }
+
+            if (pane == null)
+            {
+                PanelHostWindow.ShowFor(uiApp);
+                return Result.Succeeded;
+            }
+
+            if (pane.IsShown()) pane.Hide(); else pane.Show();
+            return Result.Succeeded;
+        }
+    }
+}

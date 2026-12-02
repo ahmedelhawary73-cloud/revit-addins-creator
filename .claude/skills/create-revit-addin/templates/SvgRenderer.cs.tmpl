@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Xml.Linq;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// SVG to bitmap renderer with no Revit dependency (so scripts can compile it on its own to make the .ico from the SVG).
+    /// Ribbon icons are designed as SVG files (Resources\Icons\*.svg, embedded in the DLL as "Icons.&lt;name&gt;.svg") and drawn to a
+    /// bitmap when the ribbon is built - there are no PNG/ICO image files for buttons. Revit's ribbon needs an ImageSource,
+    /// so this small renderer turns the SVG into a crisp BitmapSource at the exact size Revit asks for (32 px large, 16 px small).
+    ///
+    /// Supported SVG subset (enough for flat icons): viewBox, g, path (d = full SVG path syntax), rect (rx/ry), circle, ellipse,
+    /// line, polyline, polygon; attributes fill, stroke, stroke-width, stroke-linecap, stroke-linejoin, fill-rule, opacity,
+    /// fill-opacity, stroke-opacity, transform (translate / scale / rotate) and style="a:b;c:d". Colours: #rgb, #rrggbb,
+    /// #rrggbbaa, rgb(), names, none, currentColor. NOT supported: text, gradients, filters, masks, clip paths, images -
+    /// design with plain shapes. Unsupported elements are written to the log.
+    /// </summary>
+    public static class SvgRenderer
+    {
+        /// <summary>Optional hook for warnings (the add-in points it at the log). Null = ignore.</summary>
+        public static Action<string> Warn;
+
+        private static readonly Color CurrentColor = Color.FromRgb(0x37, 0x41, 0x51);
+
+        /// <summary>Draws SVG text into a square bitmap of the given size (pixels, 96 dpi).</summary>
+        public static BitmapSource Render(string svgText, int size)
+        {
+            XElement root = XDocument.Parse(svgText).Root;
+            double vbX = 0, vbY = 0, vbW = size, vbH = size;
+            string viewBox = (string)root.Attribute("viewBox");
+            if (!string.IsNullOrWhiteSpace(viewBox))
+            {
+                double[] v = Numbers(viewBox);
+                if (v.Length == 4 && v[2] > 0 && v[3] > 0) { vbX = v[0]; vbY = v[1]; vbW = v[2]; vbH = v[3]; }
+            }
+            else
+            {
+                double w = Num((string)root.Attribute("width"), 0), h = Num((string)root.Attribute("height"), 0);
+                if (w > 0 && h > 0) { vbW = w; vbH = h; }
+            }
+
+            double scale = Math.Min(size / vbW, size / vbH);
+            var visual = new DrawingVisual();
+            using (DrawingContext dc = visual.RenderOpen())
+            {
+                dc.PushTransform(new TranslateTransform((size - vbW * scale) / 2 - vbX * scale, (size - vbH * scale) / 2 - vbY * scale));
+                dc.PushTransform(new ScaleTransform(scale, scale));
+                DrawChildren(dc, root, new Style());
+                dc.Pop();
+                dc.Pop();
+            }
+            var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+            return bitmap;
+        }
+
+        // ------------------------------------------------------------------ drawing
+
+        private sealed class Style
+        {
+            public string Fill = "#000000", Stroke = "none", StrokeWidth = "1", LineCap = "butt", LineJoin = "miter", FillRule = "nonzero";
+            public double Opacity = 1, FillOpacity = 1, StrokeOpacity = 1;
+
+            public Style Clone() { return (Style)MemberwiseClone(); }
+
+            public Style With(XElement e)
+            {
+                Style s = Clone();
+                var values = new Dictionary<string, string>();
+                foreach (XAttribute a in e.Attributes()) values[a.Name.LocalName] = a.Value;
+                string style = (string)e.Attribute("style");
+                if (!string.IsNullOrEmpty(style))
+                {
+                    foreach (string part in style.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        int i = part.IndexOf(':');
+                        if (i > 0) values[part.Substring(0, i).Trim()] = part.Substring(i + 1).Trim();
+                    }
+                }
+                string x;
+                if (values.TryGetValue("fill", out x)) s.Fill = x;
+                if (values.TryGetValue("stroke", out x)) s.Stroke = x;
+                if (values.TryGetValue("stroke-width", out x)) s.StrokeWidth = x;
+                if (values.TryGetValue("stroke-linecap", out x)) s.LineCap = x;
+                if (values.TryGetValue("stroke-linejoin", out x)) s.LineJoin = x;
+                if (values.TryGetValue("fill-rule", out x)) s.FillRule = x;
+                if (values.TryGetValue("opacity", out x)) s.Opacity *= Num(x, 1);          // group opacity is approximated per shape
+                if (values.TryGetValue("fill-opacity", out x)) s.FillOpacity = Num(x, 1);
+                if (values.TryGetValue("stroke-opacity", out x)) s.StrokeOpacity = Num(x, 1);
+                return s;
+            }
+        }
+
+        private static void DrawChildren(DrawingContext dc, XElement parent, Style inherited)
+        {
+            foreach (XElement e in parent.Elements())
+            {
+                string name = e.Name.LocalName;
+                Style style = inherited.With(e);
+                Transform transform = ParseTransform((string)e.Attribute("transform"));
+                if (transform != null) dc.PushTransform(transform);
+
+                if (name == "g" || name == "svg") DrawChildren(dc, e, style);
+                else if (name == "title" || name == "desc" || name == "metadata" || name == "defs") { }
+                else
+                {
+                    Geometry geometry = ToGeometry(e, name, style);
+                    if (geometry == null) { if (Warn != null) Warn("SVG element <" + name + "> is not supported by SvgRenderer and was skipped."); }
+                    else Draw(dc, geometry, style);
+                }
+
+                if (transform != null) dc.Pop();
+            }
+        }
+
+        private static void Draw(DrawingContext dc, Geometry geometry, Style style)
+        {
+            Brush fill = MakeBrush(style.Fill, style.Opacity * style.FillOpacity);
+            Pen pen = null;
+            Brush strokeBrush = MakeBrush(style.Stroke, style.Opacity * style.StrokeOpacity);
+            if (strokeBrush != null)
+            {
+                pen = new Pen(strokeBrush, Num(style.StrokeWidth, 1))
+                {
+                    StartLineCap = Cap(style.LineCap),
+                    EndLineCap = Cap(style.LineCap),
+                    LineJoin = style.LineJoin == "round" ? PenLineJoin.Round : style.LineJoin == "bevel" ? PenLineJoin.Bevel : PenLineJoin.Miter
+                };
+                pen.Freeze();
+            }
+            dc.DrawGeometry(fill, pen, geometry);
+        }
+
+        private static PenLineCap Cap(string v)
+        {
+            return v == "round" ? PenLineCap.Round : v == "square" ? PenLineCap.Square : PenLineCap.Flat;
+        }
+
+        private static Geometry ToGeometry(XElement e, string name, Style style)
+        {
+            FillRule rule = style.FillRule == "evenodd" ? System.Windows.Media.FillRule.EvenOdd : System.Windows.Media.FillRule.Nonzero;
+            switch (name)
+            {
+                case "path":
+                    {
+                        // Geometry.Parse returns a frozen geometry: the fill rule goes in as the mini-language prefix (F0 = even-odd, F1 = non-zero)
+                        return Geometry.Parse((rule == System.Windows.Media.FillRule.EvenOdd ? "F0 " : "F1 ") + ((string)e.Attribute("d") ?? ""));
+                    }
+                case "rect":
+                    {
+                        double rx = Num((string)e.Attribute("rx"), 0), ry = Num((string)e.Attribute("ry"), rx);
+                        if (e.Attribute("rx") == null && e.Attribute("ry") != null) rx = ry;
+                        return new RectangleGeometry(new Rect(Num((string)e.Attribute("x"), 0), Num((string)e.Attribute("y"), 0),
+                            Num((string)e.Attribute("width"), 0), Num((string)e.Attribute("height"), 0)), rx, ry);
+                    }
+                case "circle":
+                    {
+                        double r = Num((string)e.Attribute("r"), 0);
+                        return new EllipseGeometry(new Point(Num((string)e.Attribute("cx"), 0), Num((string)e.Attribute("cy"), 0)), r, r);
+                    }
+                case "ellipse":
+                    return new EllipseGeometry(new Point(Num((string)e.Attribute("cx"), 0), Num((string)e.Attribute("cy"), 0)),
+                        Num((string)e.Attribute("rx"), 0), Num((string)e.Attribute("ry"), 0));
+                case "line":
+                    return new LineGeometry(new Point(Num((string)e.Attribute("x1"), 0), Num((string)e.Attribute("y1"), 0)),
+                        new Point(Num((string)e.Attribute("x2"), 0), Num((string)e.Attribute("y2"), 0)));
+                case "polyline":
+                case "polygon":
+                    {
+                        double[] n = Numbers((string)e.Attribute("points") ?? "");
+                        if (n.Length < 4) return new StreamGeometry();
+                        var g = new StreamGeometry { FillRule = rule };
+                        using (StreamGeometryContext ctx = g.Open())
+                        {
+                            ctx.BeginFigure(new Point(n[0], n[1]), true, name == "polygon");
+                            for (int i = 2; i + 1 < n.Length; i += 2) ctx.LineTo(new Point(n[i], n[i + 1]), true, true);
+                        }
+                        return g;
+                    }
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------------ values
+
+        private static readonly Regex NumberRegex = new Regex(@"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", RegexOptions.Compiled);
+
+        private static double[] Numbers(string text)
+        {
+            MatchCollection m = NumberRegex.Matches(text ?? "");
+            var result = new double[m.Count];
+            for (int i = 0; i < m.Count; i++) result[i] = double.Parse(m[i].Value, CultureInfo.InvariantCulture);
+            return result;
+        }
+
+        private static double Num(string text, double fallback)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return fallback;
+            Match m = NumberRegex.Match(text);
+            return m.Success ? double.Parse(m.Value, CultureInfo.InvariantCulture) : fallback;
+        }
+
+        private static Brush MakeBrush(string value, double opacity)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Trim() == "none" || value.Trim() == "transparent") return null;
+            Color c = ParseColor(value.Trim());
+            if (opacity < 1) c.A = (byte)Math.Round(c.A * Math.Max(0, opacity));
+            var brush = new SolidColorBrush(c);
+            brush.Freeze();
+            return brush;
+        }
+
+        private static Color ParseColor(string v)
+        {
+            if (v.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return CurrentColor;
+            if (v.StartsWith("#"))
+            {
+                string h = v.Substring(1);
+                if (h.Length == 3 || h.Length == 4)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    foreach (char ch in h) { sb.Append(ch); sb.Append(ch); }
+                    h = sb.ToString();
+                }
+                byte r = Convert.ToByte(h.Substring(0, 2), 16), g = Convert.ToByte(h.Substring(2, 2), 16), b = Convert.ToByte(h.Substring(4, 2), 16);
+                byte a = h.Length >= 8 ? Convert.ToByte(h.Substring(6, 2), 16) : (byte)255;   // SVG: #rrggbbaa
+                return Color.FromArgb(a, r, g, b);
+            }
+            if (v.StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+            {
+                double[] n = Numbers(v);
+                if (n.Length >= 3) return Color.FromRgb((byte)n[0], (byte)n[1], (byte)n[2]);
+            }
+            return (Color)ColorConverter.ConvertFromString(v);
+        }
+
+        private static Transform ParseTransform(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            var group = new TransformGroup();
+            foreach (Match m in Regex.Matches(text, @"(translate|scale|rotate)\s*\(([^)]*)\)"))
+            {
+                double[] n = Numbers(m.Groups[2].Value);
+                switch (m.Groups[1].Value)
+                {
+                    case "translate": group.Children.Add(new TranslateTransform(n.Length > 0 ? n[0] : 0, n.Length > 1 ? n[1] : 0)); break;
+                    case "scale": group.Children.Add(new ScaleTransform(n.Length > 0 ? n[0] : 1, n.Length > 1 ? n[1] : (n.Length > 0 ? n[0] : 1))); break;
+                    case "rotate": group.Children.Add(n.Length >= 3 ? new RotateTransform(n[0], n[1], n[2]) : new RotateTransform(n.Length > 0 ? n[0] : 0)); break;
+                }
+            }
+            // SVG applies the listed transforms left-to-right to the coordinate system; a WPF group applies children in list order to the shape,
+            // so reverse the list to match SVG.
+            var reversed = new TransformGroup();
+            for (int i = group.Children.Count - 1; i >= 0; i--) reversed.Children.Add(group.Children[i]);
+            return reversed.Children.Count == 0 ? null : reversed;
+        }
+    }
+}

@@ -1,0 +1,17 @@
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>Ribbon button "Open Log": opens the folder that contains the add-in's log files.</summary>
+    [Transaction(TransactionMode.Manual)]
+    public class OpenLogCommand : CommandBase
+    {
+        protected override Result Run(UIApplication uiApp, ref string message, ElementSet elements)
+        {
+            Logger.OpenLogFolder();
+            return Result.Succeeded;
+        }
+    }
+}

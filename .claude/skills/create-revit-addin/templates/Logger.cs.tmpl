@@ -1,0 +1,116 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// File logger used by every add-in. Never throws.
+    /// File: %LOCALAPPDATA%\__VENDOR__\__PRODUCT__\Logs\__PRODUCT__-yyyyMMdd.log  (kept 14 days)
+    /// Use Logger.Error("what failed", ex) in every catch block - never swallow an exception silently.
+    /// </summary>
+    public static class Logger
+    {
+        private const int KeepDays = 14;
+        private static readonly object Sync = new object();
+        private static string _directory;
+        private static bool _headerWritten;
+
+        public static string LogDirectory
+        {
+            get
+            {
+                if (_directory == null)
+                {
+                    _directory = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "__VENDOR__", "__PRODUCT__", "Logs");
+                }
+                return _directory;
+            }
+        }
+
+        public static string LogFilePath
+        {
+            get { return Path.Combine(LogDirectory, "__PRODUCT__-" + DateTime.Now.ToString("yyyyMMdd") + ".log"); }
+        }
+
+        /// <summary>
+        /// Call once from IExternalApplication.OnStartup. Optional: when a command runs without OnStartup
+        /// (e.g. the DLL was loaded with Add-In Manager) the header is written on the first log line instead.
+        /// </summary>
+        public static void Initialize(string revitVersion)
+        {
+            try
+            {
+                Directory.CreateDirectory(LogDirectory);
+                DeleteOldLogs();
+            }
+            catch (Exception) { }
+
+            WriteHeader(revitVersion);
+        }
+
+        private static void WriteHeader(string revitVersion)
+        {
+            if (_headerWritten) return;
+            _headerWritten = true;
+
+            string version = typeof(Logger).Assembly.GetName().Version.ToString();
+            Write("INFO", "==== __PRODUCT__ " + version + " | assembly " + typeof(Logger).Assembly.GetName().Name
+                + " | Revit " + MultiMethod.RevitYear + " (" + revitVersion + ") | "
+                + MultiMethod.TargetRuntime + " | " + Environment.OSVersion + " ====", null);
+        }
+
+        public static void Info(string message) { Write("INFO", message, null); }
+
+        public static void Warn(string message) { Write("WARN", message, null); }
+
+        public static void Error(string message, Exception ex = null) { Write("ERROR", message, ex); }
+
+        /// <summary>Opens the log folder in Windows Explorer.</summary>
+        public static void OpenLogFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(LogDirectory);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + LogDirectory + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) { Write("ERROR", "Could not open the log folder", ex); }
+        }
+
+        private static void Write(string level, string message, Exception ex)
+        {
+            if (!_headerWritten) WriteHeader("started without ExtApp.OnStartup, e.g. Add-In Manager");
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+                  .Append(" [").Append(level).Append("] [T")
+                  .Append(System.Threading.Thread.CurrentThread.ManagedThreadId)
+                  .Append("] ").AppendLine(message);
+                if (ex != null) sb.AppendLine(ex.ToString());
+
+                lock (Sync)
+                {
+                    Directory.CreateDirectory(LogDirectory);
+                    File.AppendAllText(LogFilePath, sb.ToString(), Encoding.UTF8);
+                }
+            }
+            catch (Exception) { /* logging must never break the add-in */ }
+        }
+
+        private static void DeleteOldLogs()
+        {
+            foreach (string file in Directory.GetFiles(LogDirectory, "*.log"))
+            {
+                try
+                {
+                    if (File.GetLastWriteTime(file) < DateTime.Now.AddDays(-KeepDays)) File.Delete(file);
+                }
+                catch (Exception) { }
+            }
+        }
+    }
+}

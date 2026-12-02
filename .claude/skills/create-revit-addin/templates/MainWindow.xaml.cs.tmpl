@@ -1,0 +1,46 @@
+using System.Windows;
+
+namespace __NAMESPACE__
+{
+    public partial class MainWindow : Window
+    {
+        private readonly RevitActionHandler _handler;
+
+        /// <param name="handler">null for a modal window; the shared handler for a modeless window.</param>
+        public MainWindow(string documentTitle, int selectedCount, string firstSelectedId, RevitActionHandler handler)
+        {
+            InitializeComponent();
+            ThemeManager.Apply(this);
+            _handler = handler;
+
+            TitleText.Text = ExtApp.ProductName;
+            InfoText.Text =
+                "Built for Revit " + MultiMethod.RevitYear + " (" + MultiMethod.TargetRuntime + ")\n" +
+                "Document: " + documentTitle + "\n" +
+                "Selected elements: " + selectedCount + "   first ElementId: " + firstSelectedId + "\n" +
+                "Theme: " + (ThemeManager.IsDark ? "dark" : "light");
+
+            if (_handler == null) ActionButton.Visibility = Visibility.Collapsed;
+        }
+
+        private void Action_Click(object sender, RoutedEventArgs e)
+        {
+            // Sample: a model change posted to Revit. RevitActionHandler wraps it in RevitTx.Run => ONE Ctrl+Z.
+            _handler.PostModelChange("Sample action", doc =>
+            {
+                Logger.Info("Sample action ran on '" + doc.Title + "' (nothing to change - replace with real work)");
+            });
+            ActionText.Text = "Sample action posted - see the log file.";
+        }
+
+        private void OpenLog_Click(object sender, RoutedEventArgs e)
+        {
+            Logger.OpenLogFolder();
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+    }
+}

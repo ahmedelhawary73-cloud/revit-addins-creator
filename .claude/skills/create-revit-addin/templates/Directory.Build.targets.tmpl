@@ -1,0 +1,64 @@
+<Project>
+
+  <!--
+    Every version project sets ONLY <RevitYear>. This file (a .targets file, so it is evaluated after the
+    project body) turns it into compile symbols:
+      R2024                 exactly this Revit year
+      R2024_OR_GREATER      this year or newer
+      R2024_OR_LESS         this year or older
+    plus the SDK's framework symbols (NETFRAMEWORK, NET8_0_OR_GREATER, ...).
+    Only Revit\MultiMethod.cs may use these symbols.
+  -->
+  <PropertyGroup Condition="'$(RevitYear)' != ''">
+    <DefineConstants>$(DefineConstants);R$(RevitYear)</DefineConstants>
+
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2019'">$(DefineConstants);R2019_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2020'">$(DefineConstants);R2020_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2021'">$(DefineConstants);R2021_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2022'">$(DefineConstants);R2022_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2023'">$(DefineConstants);R2023_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2024'">$(DefineConstants);R2024_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2025'">$(DefineConstants);R2025_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2026'">$(DefineConstants);R2026_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2027'">$(DefineConstants);R2027_OR_GREATER</DefineConstants>
+
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2019'">$(DefineConstants);R2019_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2020'">$(DefineConstants);R2020_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2021'">$(DefineConstants);R2021_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2022'">$(DefineConstants);R2022_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2023'">$(DefineConstants);R2023_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2024'">$(DefineConstants);R2024_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2025'">$(DefineConstants);R2025_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2026'">$(DefineConstants);R2026_OR_LESS</DefineConstants>
+    <DefineConstants Condition="'$(RevitYear)' &lt;= '2027'">$(DefineConstants);R2027_OR_LESS</DefineConstants>
+  </PropertyGroup>
+
+  <!--
+    Dev convenience: after a Debug build copy the add-in into the Autodesk bundle so Revit loads it.
+      %APPDATA%\Autodesk\ApplicationPlugins\__PRODUCT__.bundle\
+        PackageContents.xml
+        Contents\__PRODUCT__-LOGO.ico
+        Contents\<year>\__ASSEMBLY__.dll + __PRODUCT__.addin
+    Disable with  -p:CopyToBundle=false   (agents do this for verification builds)
+    Redirect with -p:BundleDir=C:\somewhere
+    Revit locks the DLL while it is running: the copy only warns in that case.
+  -->
+  <Target Name="CopyToBundle" AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Debug' And '$(CopyToBundle)' != 'false' And '$(RevitYear)' != ''">
+    <PropertyGroup>
+      <_SharedDir>$(MSBuildThisFileDirectory)__PREFIX__.SharedProject\</_SharedDir>
+      <_YearDir>$(BundleDir)\Contents\$(RevitYear)</_YearDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BundleBin Include="$(OutDir)*.dll;$(OutDir)*.pdb" />
+      <_BundleAddin Include="$(_SharedDir)app\__PRODUCT__.addin" />
+      <_BundleRoot Include="$(_SharedDir)app\PackageContents.xml" />
+      <_BundleIcon Include="$(_SharedDir)Resources\__PRODUCT__-LOGO.ico" />
+    </ItemGroup>
+    <MakeDir Directories="$(_YearDir)" ContinueOnError="true" />
+    <Copy SourceFiles="@(_BundleBin);@(_BundleAddin)" DestinationFolder="$(_YearDir)" ContinueOnError="WarnAndContinue" />
+    <Copy SourceFiles="@(_BundleRoot)" DestinationFolder="$(BundleDir)" ContinueOnError="WarnAndContinue" />
+    <Copy SourceFiles="@(_BundleIcon)" DestinationFolder="$(BundleDir)\Contents" ContinueOnError="WarnAndContinue" Condition="Exists('$(_SharedDir)Resources\__PRODUCT__-LOGO.ico')" />
+  </Target>
+
+</Project>

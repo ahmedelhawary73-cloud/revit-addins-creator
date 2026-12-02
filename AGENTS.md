@@ -1,0 +1,134 @@
+# Revit Add-Ins Creator - instructions for AI coding agents
+
+These instructions are for any AI coding agent that works in this repository (Claude Code, Codex, OpenCode, Cursor, Gemini CLI, ...). This file is the single source of truth; `CLAUDE.md` only imports it and adds Claude-specific tool notes.
+
+This repository is a factory for **multi-version Revit add-ins (Revit 2019 → 2027)**. When the user asks for a new Revit add-in (or changes to one), you build it here with the skills in `.claude\skills\`, the Revit API/UI DLLs in `Revit Api References\`, and write the result to `OutPut\<Add-in name>\`.
+
+Paths in this file are relative to the repository root (the folder that contains this `AGENTS.md`). Never assume a drive letter or a user name.
+
+## Folder map
+
+| Path | Purpose | Rules |
+|---|---|---|
+| `Revit Api References\<NN>\` (NN = 19…27) | `RevitAPI.dll`, `RevitAPIUI.dll` for each year; optional `AdWindows.dll`, `UIFramework.dll` | **Read-only.** The only source of Revit API / Revit UI references. Tracked in git. `Get-RevitReferences.ps1` can refresh or extend it from the Revit versions installed on the machine. |
+| `OutPut\` | Generated add-ins, **one sub-folder per add-in, named after the add-in** | New add-ins go here and nowhere else. Git-ignored. |
+| `.claude\skills\<skill>\` | `create-revit-addin`, `add-revit-feature`, `build-revit-installer`, `test-revit-addin` | Each has a `SKILL.md` (plain Markdown, YAML header), `scripts\`, `templates\`, `reference\`. |
+
+## Skills = playbooks you must read
+
+A skill is a folder with a `SKILL.md`. **Before doing a kind of task below, read that skill's `SKILL.md` (and the files it points to) and follow it.** Tools that discover skills natively (Claude Code, OpenCode; Codex after `tools\Sync-AgentSkills.ps1`) load them for you - everywhere else just open the file.
+
+| The user wants… | Read and follow |
+|---|---|
+| a new Revit add-in / plugin / tool | `.claude\skills\create-revit-addin\SKILL.md` (always creates `OutPut\<Name>\`) |
+| a command, button, window, panel, Revit API logic, bug fix in an existing add-in | `.claude\skills\add-revit-feature\SKILL.md` |
+| an installer / MSI / setup / package to ship (builds BOTH the all-users and the current-user MSI into `Final Installers`) | `.claude\skills\build-revit-installer\SKILL.md` |
+| to test / try / debug the add-in in a running Revit (Add-In Manager, hot reload, "give me a DLL") | `.claude\skills\test-revit-addin\SKILL.md` |
+
+Do not hand-write what the scripts generate (solution, csproj files, `.projitems`, `.sln`, installer `.wixproj` / `Package.wxs`, `PackageContents.xml`).
+
+## ASK before creating anything (mandatory intake)
+
+Never invent personal or company details and never silently pick defaults for them. Before scaffolding a new add-in, ask the user for everything below that they did not already state. Ask the free-text items in one chat message. For the choices use your tool's interactive question UI if it has one (max 4 questions at a time); otherwise list them in chat as numbered options and wait for the answer.
+
+**Free text:**
+1. **Add-in name**
+2. **What the add-in should do** (needed to implement it)
+3. **Vendor / company / author name** - used for the ribbon tab, installer manufacturer, log folder
+4. **VendorId** - Autodesk VendorId, ≤ 4 letters (suggest the first 4 letters of the vendor name and let them change it)
+5. **Contact e-mail** (shown in PackageContents and the installer; the user may decline)
+6. **Website** (optional)
+7. **Version** (suggest `1.0.0`)
+
+**Choices:**
+8. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
+9. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
+10. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
+11. **Installers (MSI)**: yes (two: All Users needing admin + Current User without admin) / no
+
+Do not ask about logging or undo - those are always built in (below). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated, then continue with the UI preview below - do not scaffold or write code yet.
+
+## PREVIEW the UI and get approval BEFORE implementing (mandatory)
+
+Once you understand the add-in and have all the answers, **show the user the UI as an image or interactive mock-up and wait for approval before you scaffold or write any feature code.** This applies to a new add-in and to any later request that adds or changes a window, panel or dialog (for an add-in without UI, preview the ribbon: tab, panel, buttons, tooltips).
+
+1. **Make the preview** - an interactive mock-up of the real window with the real labels, controls, default values, buttons and messages, in the chosen UI type (modal / modeless window or dockable panel width) and theme (light, and dark when the add-in supports it). Make it interactive where that explains the behaviour (a slider or field that redraws a drawing, buttons that change the status text). Use the best option your tool offers:
+   - **Inline widgets / artifacts / canvas** (Claude Code's `visualize` tools, ChatGPT canvas ...): show the mock-up inline.
+   - **Any other tool:** run `.\.claude\skills\create-revit-addin\scripts\New-UiPreview.ps1 -Name "<Add-in name>" -UiType <Window|Modeless|Dockable|None> -Open`. It creates a self-contained HTML file `OutPut\_previews\<Name>-ui-preview.html` (light/dark toggle, window frame, styled controls) and opens it in the user's browser. Edit that file into the real mock-up, tell the user the path, and ask them to open/refresh it.
+2. **Say what the preview shows and what it does not** (e.g. "illustrative drawing, the real one uses the view's crop"), and list the behaviour decisions you made (units, limits, what each button does).
+3. **Ask for approval** with one decision question: approve / change something. Never start implementing on silence or on a partial answer.
+4. **When the user rejects or corrects it, do not guess again with one new design.** Ask what is wrong, and show several labelled alternatives side by side (choosable) until they pick one. Update the preview and ask again.
+5. **Implement exactly what was approved**: same labels, controls and flow. If something has to differ, tell the user before building.
+6. **After the build, render the real window** with `.\.claude\skills\test-revit-addin\scripts\Render-Xaml.ps1` (light and dark PNGs from the built DLL and the XAML) and show the images to the user (send/attach them, or give the file paths if your tool cannot display files), so they can compare the result with the approved preview. Check the images yourself first.
+
+Order of work: intake → summary → **UI preview → approval** → scaffold → implement → build every year → render the real window → offer the Add-In Manager DLL.
+
+## Built into EVERY add-in (generated, do not skip)
+
+- **Log file.** `%LOCALAPPDATA%\<Vendor>\<Product>\Logs\<Product>-yyyyMMdd.log`, written by `Logger` (`Core\Logger.cs`). Startup header (Revit year, runtime, OS), every command start/finish, every exception with its inner exceptions. An **Open log** button inside the UI (a ribbon button for add-ins without UI) opens the folder. Never swallow an exception silently: `Logger.Error("what failed", ex)`.
+- **One Ctrl+Z per command.** Every model change goes through `RevitTx.Run(doc, "name", d => …)` (one transaction) or `RevitTx.RunGroup(doc, "name", () => …)` (several transactions merged by `TransactionGroup.Assimilate()`). Nobody else calls `new Transaction(` / `new TransactionGroup(`. Modeless windows and dockable panels use `RevitActionHandler.PostModelChange(...)`, which wraps the work in `RevitTx.Run`.
+- **ONE command opens the whole UI.** An add-in with a window or panel has exactly one external command (`ShowWindowCommand` / `ShowPanelCommand` / `HelloCommand`) that opens the entire UI; every feature (create, preview, reset, settings, open log ...) is a button inside that UI. No separate ribbon "quick action" commands unless the user asks for them. Reason: testing with Add-In Manager is then one DLL, one command. `Test-AddinConventions.ps1` rule R6 enforces it.
+- **`CommandBase`.** Every `IExternalCommand` derives from it (logging, error message with log path, `Result.Cancelled` handling).
+- **Themes** (when a UI exists): `UI\Themes\Light.xaml`, `Dark.xaml`, `Styles.xaml`, `ThemeManager.Apply(this)` in every window/panel constructor, brushes via `{DynamicResource Theme.*}`.
+- **Two installers, one folder.** Every add-in gets two MSIs from the same Release build - **All Users** (administrator needed, installs into `%ProgramData%\Autodesk\ApplicationPlugins`) and **Current User** (no admin, installs into `%APPDATA%\Autodesk\ApplicationPlugins`). Both finished files go into `OutPut\<Name>\<Name> INSTALLER\Final Installers\` (file names contain the version). Tell the user which to pick, and that only ONE of them should be installed per PC. Never install an MSI on the user's PC unless they ask.
+- **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL (unique assembly name per build) that the user can load and reload in a running Revit.
+- **Ribbon icons are SVG designs, not image files.** Every push button gets its icon from `Resources\Icons\<name>.svg` through the generated `AddButton(panel, data, "<name>")` / `SvgIcon.Apply` (the SVG is drawn to a bitmap at startup, because Revit's API only takes an `ImageSource`). Never add PNG/ICO/BMP button images. The bundle/installer logo `.ico` is drawn from `main.svg` by `New-IconFromSvg.ps1`. Design rules and the supported SVG subset: `.claude\skills\add-revit-feature\reference\ribbon-icons.md`. Show the icon design in the UI preview (ribbon mock-up).
+- `Test-AddinConventions.ps1` enforces these rules (R1-R7) and runs inside `Build-AllVersions.ps1`.
+
+## Non-negotiable rules
+
+1. **Output location.** "Create an add-in called X" ⇒ `OutPut\X\` as its own sub-folder (solution, projects, installer all inside it). Never create add-ins in the repository root, in `Revit Api References`, or elsewhere. Do not overwrite an existing add-in folder.
+2. **Revit API and Revit UI come from `Revit Api References\<NN>`** (`RevitAPI.dll` + `RevitAPIUI.dll`, plus `AdWindows.dll`/`UIFramework.dll` where they exist), referenced with `<Private>False</Private>`. Never use NuGet Revit packages or the Autodesk install folders directly, never copy those DLLs into outputs, never modify that folder. If a needed year is missing, run `Get-RevitReferences.ps1` (or ask the user where their Revit is installed).
+3. **Architecture (fixed):** one shared project holds *all* code/XAML/resources; one version project per selected Revit year (`<Prefix>.2019` … `.2027`) contains **only a csproj** and sets only `<RevitYear>`. Same `AssemblyName` everywhere. Frameworks: 2019–2024 `net48`, 2025–2026 `net8.0-windows`, 2027 `net10.0-windows`.
+4. **Version differences** live only in `Revit\MultiMethod.cs` (`#if R2024_OR_GREATER` etc.). The rest of the code calls `MultiMethod.*`. Compiling every selected year decides where an API boundary is.
+5. After adding/removing files in the shared project, run `Sync-SharedProject.ps1`; never hand-edit the `.projitems`.
+6. **Always build every selected year (Debug + Release) before saying "done"** - `Build-AllVersions.ps1`. Report PASS/FAIL per year with real output, including warnings.
+7. **Do not deploy to the user's Revit unless asked.** Verification builds use `-p:CopyToBundle=false` (the scripts do). A plain Debug build copies into `%APPDATA%\Autodesk\ApplicationPlugins\<Name>.bundle`; only do that on request, with Revit closed.
+8. Never say an add-in "works in Revit" / "undoes with one Ctrl+Z" / "installs cleanly" unless it was actually loaded / installed and tried. Say what was verified (compiled, MSI built, conventions checked) and what was not.
+9. **No personal data in the repository.** Vendor, e-mail and website exist only in a generated add-in (inside `OutPut`, which is git-ignored). Do not write the user's name, e-mail, machine paths or test data into skills, templates, scripts or docs. Clean up test log folders you create under `%LOCALAPPDATA%`.
+
+## Quick commands (PowerShell, from the repository root)
+
+```powershell
+# once per machine: copy Revit DLLs from the installed Revit versions
+.\.claude\skills\create-revit-addin\scripts\Get-RevitReferences.ps1
+
+# UI preview for tools without inline widgets (writes OutPut\_previews\<Name>-ui-preview.html and opens it)
+.\.claude\skills\create-revit-addin\scripts\New-UiPreview.ps1 -Name "My Addin" -UiType Modeless -Open
+
+# new add-in (scaffold + conventions check + build everything, no deploy)
+.\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "My Addin" -Vendor "My Company" -VendorId MYCO `
+    -ContactEmail "support@example.com" -Website "https://example.com" -UiType Dockable -Theme Auto -Build
+
+# after adding/removing files in <Prefix>.SharedProject
+.\.claude\skills\create-revit-addin\scripts\Sync-SharedProject.ps1 -SolutionRoot "OutPut\My Addin"
+
+# verify all years (also runs the convention check)
+.\.claude\skills\create-revit-addin\scripts\Build-AllVersions.ps1 -SolutionRoot "OutPut\My Addin"
+
+# DLL for Revit's Add-In Manager (load + run commands in a running Revit, reload after every change)
+.\.claude\skills\test-revit-addin\scripts\Build-ForAddInManager.ps1 -SolutionRoot "OutPut\My Addin"
+
+# render the real window (light + dark PNG) from a built DLL, to compare with the approved preview
+.\.claude\skills\test-revit-addin\scripts\Render-Xaml.ps1 -Dll "OutPut\My Addin\MyAddin.Revit.2019\bin\Debug\net48\MyAddin.dll" -Xaml "OutPut\My Addin\MyAddin.Revit.SharedProject\UI\MainWindow.xaml"
+
+# TWO MSIs -> OutPut\My Addin\My Addin INSTALLER\Final Installers\  (WiX v5 via dotnet build - no Visual Studio needed)
+#   "... - All Users (admin).msi"        installs to %ProgramData%\Autodesk\ApplicationPlugins (admin / UAC)
+#   "... - Current User (no admin).msi"  installs to %APPDATA%\Autodesk\ApplicationPlugins     (no admin)
+.\.claude\skills\build-revit-installer\scripts\Build-Installer.ps1 -SolutionRoot "OutPut\My Addin"
+
+# optional: mirror the skills to .agents\skills so Codex discovers them natively (git-ignored copy)
+.\tools\Sync-AgentSkills.ps1
+```
+
+After finishing a new add-in or a feature, **offer the Add-In Manager DLL** so the user can try it right away, and give the printed DLL path plus the load steps from the `test-revit-addin` skill. Tell the user which single command to run (the one that opens the whole UI). Never claim "it works in Revit" before the user has run it.
+
+`-UiType`: `None | Window | Modeless | Dockable`. `-Theme`: `Auto | Light | Dark`. `-Years` limits the Revit years (default: all years found in `Revit Api References`).
+
+## Environment
+
+Windows, PowerShell 5.1+ for the scripts, .NET SDK 10.x (the first build of net8/net10 needs NuGet access for targeting packs; the first MSI build downloads the WiX SDK package from NuGet). No Visual Studio is needed. Agents that run in a sandbox need permission to run `dotnet` and PowerShell, to write inside `OutPut\` and to reach NuGet - see `docs\other-ai-agents.md`.
+
+## Reference
+
+Design and pitfalls: `.claude\skills\create-revit-addin\reference\solution-spec.md`. API differences and code patterns: `.claude\skills\add-revit-feature\reference\`. Using other AI tools: `docs\other-ai-agents.md`.

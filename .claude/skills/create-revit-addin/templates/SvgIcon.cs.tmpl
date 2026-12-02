@@ -1,0 +1,45 @@
+using System;
+using System.IO;
+using System.Reflection;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Ribbon icons are SVG designs (Resources\Icons\&lt;name&gt;.svg, embedded in the DLL as "Icons.&lt;name&gt;.svg"), not image files.
+    /// Revit's ribbon needs an ImageSource, so <see cref="SvgRenderer"/> draws the SVG to a bitmap at the exact size Revit asks
+    /// for (32 px LargeImage, 16 px Image) while the ribbon is built. To change an icon, edit its .svg file.
+    /// </summary>
+    public static class SvgIcon
+    {
+        public const int LargeSize = 32;   // PushButtonData.LargeImage
+        public const int SmallSize = 16;   // PushButtonData.Image
+
+        /// <summary>Sets LargeImage and Image of a ribbon button from Resources\Icons\&lt;iconName&gt;.svg. Never throws (a problem is logged).</summary>
+        public static void Apply(PushButtonData data, string iconName)
+        {
+            try
+            {
+                SvgRenderer.Warn = Logger.Warn;
+                string svg = LoadText(iconName);
+                data.LargeImage = SvgRenderer.Render(svg, LargeSize);
+                data.Image = SvgRenderer.Render(svg, SmallSize);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Could not draw the ribbon icon '" + iconName + "' from its SVG", ex);
+            }
+        }
+
+        /// <summary>Reads the embedded SVG text of Resources\Icons\&lt;iconName&gt;.svg.</summary>
+        public static string LoadText(string iconName)
+        {
+            string resource = "Icons." + iconName + ".svg";
+            using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+            {
+                if (s == null) throw new FileNotFoundException("Embedded SVG resource not found: " + resource);
+                using (var reader = new StreamReader(s)) return reader.ReadToEnd();
+            }
+        }
+    }
+}

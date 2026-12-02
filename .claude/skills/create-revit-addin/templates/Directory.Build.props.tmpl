@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      Revit API / UI references: "Revit Api References\<NN>\" of the Revit Add-Ins Creator.
+      Resolution order: -p:RvtDllDir=...  >  environment variable REVIT_API_REFERENCES  >  the path below.
+    -->
+    <RvtDllDir Condition="'$(RvtDllDir)' == '' And '$(REVIT_API_REFERENCES)' != ''">$(REVIT_API_REFERENCES)</RvtDllDir>
+    <RvtDllDir Condition="'$(RvtDllDir)' == ''">__RVT_DIR__</RvtDllDir>
+
+    <AssemblyName>__ASSEMBLY__</AssemblyName>
+    <RootNamespace>__NAMESPACE__</RootNamespace>
+    <Product>__PRODUCT__</Product>
+    <Company>__VENDOR__</Company>
+    <Version>__VERSION__</Version>
+
+    <!-- Add-in metadata read by the installer scripts / agents -->
+    <AddinContactEmail>__EMAIL__</AddinContactEmail>
+    <AddinWebsite>__WEBSITE__</AddinWebsite>
+    <AddinUiType>__UITYPE__</AddinUiType>
+    <AddinTheme>__THEME__</AddinTheme>
+
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <!-- Shared code must compile on net48 AND net8/net10: explicit usings, no nullable annotations. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Deterministic>true</Deterministic>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Where the Debug post-build drops files (see CopyToBundle in Directory.Build.targets). -->
+    <BundleDir Condition="'$(BundleDir)' == ''">$(APPDATA)\Autodesk\ApplicationPlugins\__PRODUCT__.bundle</BundleDir>
+  </PropertyGroup>
+</Project>

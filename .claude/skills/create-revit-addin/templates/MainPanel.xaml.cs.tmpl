@@ -1,0 +1,51 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace __NAMESPACE__
+{
+    /// <summary>Dockable panel content. Revit API work goes through RevitActionHandler (ExternalEvent).</summary>
+    public partial class MainPanel : UserControl
+    {
+        private readonly RevitActionHandler _handler;
+
+        public MainPanel(RevitActionHandler handler)
+        {
+            InitializeComponent();
+            ThemeManager.Apply(this);
+            _handler = handler;
+
+            TitleText.Text = ExtApp.ProductName;
+            InfoText.Text = "Revit " + MultiMethod.RevitYear + " (" + MultiMethod.TargetRuntime + ")\nPress Refresh.";
+        }
+
+        private void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            // Read-only work: Post(...) runs in a valid Revit API context.
+            _handler.Post("Refresh panel", app =>
+            {
+                var uiDoc = app.ActiveUIDocument;
+                string title = uiDoc != null ? uiDoc.Document.Title : "(no document open)";
+                int selected = uiDoc != null ? uiDoc.Selection.GetElementIds().Count : 0;
+                Dispatcher.Invoke(() =>
+                {
+                    InfoText.Text = "Revit " + MultiMethod.RevitYear + " (" + MultiMethod.TargetRuntime + ")\n" +
+                                    "Document: " + title + "\nSelected elements: " + selected;
+                });
+            });
+        }
+
+        private void OpenLog_Click(object sender, RoutedEventArgs e)
+        {
+            Logger.OpenLogFolder();
+        }
+
+        private void Action_Click(object sender, RoutedEventArgs e)
+        {
+            // Model changes: PostModelChange wraps the work in RevitTx.Run => ONE Ctrl+Z per click.
+            _handler.PostModelChange("Sample action", doc =>
+            {
+                Logger.Info("Sample action ran on '" + doc.Title + "' (nothing to change - replace with real work)");
+            });
+        }
+    }
+}

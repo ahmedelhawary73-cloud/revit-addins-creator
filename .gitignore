@@ -1,0 +1,61 @@
+# ===== Revit Add-Ins Creator =====
+
+# --- Generated add-ins (user work) - everything inside OutPut is ignored except its README
+OutPut/*
+!OutPut/README.md
+
+# --- Personal Claude Code / editor state
+.claude/settings.local.json
+.claude/*.local.*
+.claude/projects/
+.claude/memory/
+.claude/todos/
+.claude/ide/
+.claude/statsig/
+.claude/shell-snapshots/
+.claude/scheduled_tasks.lock
+CLAUDE.local.md
+*.local.md
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.code-workspace
+
+# --- Build output (anywhere)
+bin/
+obj/
+Debug/
+Release/
+*.msi
+*.exe
+*.cab
+*.pdb
+*.nupkg
+TestResults/
+*.log
+build.log
+
+# --- Local data, secrets, backups, scratch
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+*.rar
+*.zip
+*.7z
+*.bak
+*_backup_*
+scratch/
+tmp/
+temp/
+
+# --- OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Optional mirror of the skills for Codex/OpenCode (see tools/Sync-AgentSkills.ps1)
+.agents/

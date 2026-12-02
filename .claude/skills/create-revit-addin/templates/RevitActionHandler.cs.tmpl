@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Concurrent;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Lets a modeless window or dockable panel run Revit API code.
+    /// Create it ONCE inside a Revit API context (OnStartup or a command's Execute), then from the UI:
+    ///   handler.PostModelChange("Rename sheets", doc => { ... });   // one RevitTx.Run => one Ctrl+Z
+    ///   handler.Post("Read info", app => { ... });                   // no model change (read / selection)
+    /// Errors are logged and shown, never thrown into Revit.
+    /// </summary>
+    public sealed class RevitActionHandler : IExternalEventHandler
+    {
+        private sealed class WorkItem
+        {
+            public string Name;
+            public Action<UIApplication> Work;
+        }
+
+        private readonly ConcurrentQueue<WorkItem> _queue = new ConcurrentQueue<WorkItem>();
+        private ExternalEvent _event;
+
+        public static RevitActionHandler Create()
+        {
+            var handler = new RevitActionHandler();
+            handler._event = ExternalEvent.Create(handler);
+            return handler;
+        }
+
+        public void Post(string name, Action<UIApplication> work)
+        {
+            _queue.Enqueue(new WorkItem { Name = name, Work = work });
+            _event.Raise();
+        }
+
+        public void PostModelChange(string name, Action<Document> work)
+        {
+            Post(name, app =>
+            {
+                UIDocument uiDoc = app.ActiveUIDocument;
+                if (uiDoc == null) throw new InvalidOperationException("No active document.");
+                RevitTx.Run(uiDoc.Document, name, work);
+            });
+        }
+
+        public void Execute(UIApplication app)
+        {
+            WorkItem item;
+            while (_queue.TryDequeue(out item))
+            {
+                try
+                {
+                    Logger.Info("Action '" + item.Name + "' started");
+                    item.Work(app);
+                    Logger.Info("Action '" + item.Name + "' finished");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("Action '" + item.Name + "' failed", ex);
+                    TaskDialog.Show(ExtApp.ProductName,
+                        "'" + item.Name + "' failed:\n" + ex.Message + "\n\nLog file:\n" + Logger.LogFilePath);
+                }
+            }
+        }
+
+        public string GetName()
+        {
+            return "__PRODUCT__ action handler";
+        }
+    }
+}

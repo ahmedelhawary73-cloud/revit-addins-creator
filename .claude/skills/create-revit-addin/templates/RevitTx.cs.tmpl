@@ -1,0 +1,109 @@
+using System;
+using Autodesk.Revit.DB;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// The ONLY place that creates Transaction / TransactionGroup.
+    /// Guarantee: everything done inside one RevitTx.Run / RevitTx.RunGroup call is ONE entry in Revit's
+    /// undo stack - a single Ctrl+Z reverts the whole operation. Any exception rolls everything back.
+    ///
+    ///   RevitTx.Run(doc, "Rename sheets", d => { ... });                 // one Transaction  = one undo
+    ///
+    ///   RevitTx.RunGroup(doc, "Build model", () =>                        // several Transactions = still one undo
+    ///   {
+    ///       RevitTx.Run(doc, "Step 1", d => { ... });
+    ///       doc.Regenerate();                                             // or anything that needs a commit in between
+    ///       RevitTx.Run(doc, "Step 2", d => { ... });
+    ///   });
+    ///
+    /// Run() inside RunGroup() is one step of that group; RunGroup() inside RunGroup() joins the outer group.
+    /// Do not start Transactions anywhere else (Test-AddinConventions.ps1 enforces this).
+    /// </summary>
+    public static class RevitTx
+    {
+        [ThreadStatic] private static int _groupDepth;
+        [ThreadStatic] private static int _groupSteps;
+
+        public static void Run(Document doc, string name, Action<Document> work)
+        {
+            Run<object>(doc, name, d => { work(d); return null; });
+        }
+
+        public static T Run<T>(Document doc, string name, Func<Document, T> work)
+        {
+            if (doc == null) throw new ArgumentNullException("doc");
+            if (work == null) throw new ArgumentNullException("work");
+
+            T result;
+            using (var t = new Transaction(doc, name))
+            {
+                t.Start();
+                try
+                {
+                    result = work(doc);
+                }
+                catch (Exception)
+                {
+                    if (t.GetStatus() == TransactionStatus.Started) t.RollBack();
+                    throw;
+                }
+
+                TransactionStatus status = t.Commit();
+                if (status != TransactionStatus.Committed)
+                {
+                    throw new InvalidOperationException("Transaction '" + name + "' was not committed (" + status + ").");
+                }
+            }
+
+            if (_groupDepth > 0) _groupSteps++;
+            Logger.Info("Transaction '" + name + "' committed");
+            return result;
+        }
+
+        public static void RunGroup(Document doc, string name, Action work)
+        {
+            if (doc == null) throw new ArgumentNullException("doc");
+            if (work == null) throw new ArgumentNullException("work");
+
+            if (_groupDepth > 0)
+            {
+                work();                       // nested group: join the outer one
+                return;
+            }
+
+            using (var group = new TransactionGroup(doc, name))
+            {
+                group.Start();
+                _groupDepth++;
+                _groupSteps = 0;
+                try
+                {
+                    work();
+                }
+                catch (Exception)
+                {
+                    if (group.GetStatus() == TransactionStatus.Started) group.RollBack();
+                    throw;
+                }
+                finally
+                {
+                    _groupDepth--;
+                }
+
+                if (_groupSteps == 0)
+                {
+                    group.RollBack();         // nothing was changed - leave no undo entry
+                    return;
+                }
+
+                TransactionStatus status = group.Assimilate();   // merge all steps into ONE undo entry
+                if (status != TransactionStatus.Committed)
+                {
+                    throw new InvalidOperationException("Transaction group '" + name + "' was not committed (" + status + ").");
+                }
+                Logger.Info("Transaction group '" + name + "' committed as one undo step");
+            }
+        }
+    }
+}

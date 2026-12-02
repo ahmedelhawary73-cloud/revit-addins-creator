@@ -1,0 +1,35 @@
+using System.Windows.Interop;
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>Sample command: opens a modal WPF window with version information. Replace with real features.</summary>
+    [Transaction(TransactionMode.Manual)]
+    public class HelloCommand : CommandBase
+    {
+        protected override Result Run(UIApplication uiApp, ref string message, ElementSet elements)
+        {
+            UIDocument uiDoc = uiApp.ActiveUIDocument;
+            string docTitle = uiDoc != null ? uiDoc.Document.Title : "(no document open)";
+            int selected = 0;
+            string firstId = "-";
+            if (uiDoc != null)
+            {
+                var ids = uiDoc.Selection.GetElementIds();
+                selected = ids.Count;
+                foreach (ElementId id in ids)
+                {
+                    firstId = MultiMethod.GetIdValue(id).ToString();
+                    break;
+                }
+            }
+
+            var window = new MainWindow(docTitle, selected, firstId, null);
+            new WindowInteropHelper(window).Owner = uiApp.MainWindowHandle;
+            window.ShowDialog();
+            return Result.Succeeded;
+        }
+    }
+}

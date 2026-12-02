@@ -1,0 +1,154 @@
+using System;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Single place for everything that differs from one Revit version to another.
+    /// Each method compiles to a different body per project via conditional compilation.
+    /// RULE: only this file uses #if R20xx. The rest of the shared code calls MultiMethod.*.
+    /// </summary>
+    public static class MultiMethod
+    {
+        // ------------------------------------------------------------------
+        // Version information
+        // ------------------------------------------------------------------
+
+        /// <summary>The Revit year this assembly was compiled for.</summary>
+#if R2019
+        public const int RevitYear = 2019;
+#elif R2020
+        public const int RevitYear = 2020;
+#elif R2021
+        public const int RevitYear = 2021;
+#elif R2022
+        public const int RevitYear = 2022;
+#elif R2023
+        public const int RevitYear = 2023;
+#elif R2024
+        public const int RevitYear = 2024;
+#elif R2025
+        public const int RevitYear = 2025;
+#elif R2026
+        public const int RevitYear = 2026;
+#elif R2027
+        public const int RevitYear = 2027;
+#else
+#error No Revit version symbol defined. Set <RevitYear> in the project file (see Directory.Build.targets).
+#endif
+
+        /// <summary>Runtime this build targets (useful for logs / support).</summary>
+        public static string TargetRuntime
+        {
+            get
+            {
+#if NETFRAMEWORK
+                return ".NET Framework 4.8";
+#elif NET10_0_OR_GREATER
+                return ".NET 10";
+#elif NET8_0_OR_GREATER
+                return ".NET 8";
+#else
+                return "Unknown";
+#endif
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // ElementId: int (<= 2023) vs long (>= 2024)
+        // ------------------------------------------------------------------
+
+        /// <summary>Numeric value of an ElementId (IntegerValue was replaced by Value in 2024).</summary>
+        public static long GetIdValue(ElementId id)
+        {
+#if R2024_OR_GREATER
+            return id.Value;
+#else
+            return id.IntegerValue;
+#endif
+        }
+
+        /// <summary>Creates an ElementId from a number (int constructor removed in 2025, long added in 2024).</summary>
+        public static ElementId NewElementId(long value)
+        {
+#if R2024_OR_GREATER
+            return new ElementId(value);
+#else
+            return new ElementId(checked((int)value));
+#endif
+        }
+
+        // ------------------------------------------------------------------
+        // Units: DisplayUnitType (<= 2020) vs ForgeTypeId / UnitTypeId (>= 2021)
+        // ------------------------------------------------------------------
+
+        /// <summary>Converts internal units (feet) to millimetres.</summary>
+        public static double FeetToMm(double feet)
+        {
+#if R2021_OR_GREATER
+            return UnitUtils.ConvertFromInternalUnits(feet, UnitTypeId.Millimeters);
+#else
+            return UnitUtils.ConvertFromInternalUnits(feet, DisplayUnitType.DUT_MILLIMETERS);
+#endif
+        }
+
+        /// <summary>Converts millimetres to internal units (feet).</summary>
+        public static double MmToFeet(double mm)
+        {
+#if R2021_OR_GREATER
+            return UnitUtils.ConvertToInternalUnits(mm, UnitTypeId.Millimeters);
+#else
+            return UnitUtils.ConvertToInternalUnits(mm, DisplayUnitType.DUT_MILLIMETERS);
+#endif
+        }
+
+        // ------------------------------------------------------------------
+        // Parameter data type: ParameterType (<= 2021) vs GetDataType()/SpecTypeId (>= 2022)
+        // ------------------------------------------------------------------
+
+        /// <summary>True when the parameter holds plain text.</summary>
+        public static bool IsTextParameter(Parameter parameter)
+        {
+            if (parameter == null) return false;
+#if R2022_OR_GREATER
+            return parameter.Definition.GetDataType() == SpecTypeId.String.Text;
+#else
+            return parameter.Definition.ParameterType == ParameterType.Text;
+#endif
+        }
+
+        /// <summary>True when the parameter holds a length value.</summary>
+        public static bool IsLengthParameter(Parameter parameter)
+        {
+            if (parameter == null) return false;
+#if R2022_OR_GREATER
+            return parameter.Definition.GetDataType() == SpecTypeId.Length;
+#else
+            return parameter.Definition.ParameterType == ParameterType.Length;
+#endif
+        }
+
+        // ------------------------------------------------------------------
+        // UI theme: Revit 2024+ has a dark theme with an API to read it
+        // ------------------------------------------------------------------
+
+        /// <summary>True/false = Revit's current UI theme; null when this Revit version has no theme API.</summary>
+        public static bool? IsRevitDarkTheme()
+        {
+#if R2024_OR_GREATER
+            return UIThemeManager.CurrentTheme == UITheme.Dark;
+#else
+            return null;
+#endif
+        }
+
+        // ------------------------------------------------------------------
+        // Add new version-specific wrappers below, following the same pattern:
+        //   1. one public static method with a version-neutral signature
+        //   2. #if R20xx_OR_GREATER / R20xx_OR_LESS / R20xx inside the body
+        //   3. keep the #else branch for the oldest supported API
+        //   4. compile ALL nine projects - compiling is the authority on where the #if boundary goes
+        // ------------------------------------------------------------------
+    }
+}

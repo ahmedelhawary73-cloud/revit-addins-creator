@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- The ONLY version-specific setting. The R20xx compile symbols are generated from it in Directory.Build.targets. -->
+    <RevitYear>__YEAR__</RevitYear>
+  </PropertyGroup>
+
+  <!-- Revit API / UI from "Revit Api References\__YY__" - referenced, never copied to output -->
+  <ItemGroup>
+__REFS__
+  </ItemGroup>
+
+  <!-- .NET Framework assemblies the shared code typically needs -->
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="WindowsFormsIntegration" />
+  </ItemGroup>
+
+  <!-- ALL code, XAML and resources live in the shared project. This project has no .cs / .xaml files. -->
+  <Import Project="..\__PREFIX__.SharedProject\__PREFIX__.SharedProject.projitems" Label="Shared" />
+
+</Project>
