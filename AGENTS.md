@@ -1,6 +1,6 @@
 # Revit Add-Ins Creator - instructions for AI coding agents
 
-These instructions are for any AI coding agent that works in this repository (Claude Code, Codex, OpenCode, Cursor, Gemini CLI, ...). This file is the single source of truth; `CLAUDE.md` only imports it and adds Claude-specific tool notes.
+These instructions are for any AI coding agent that works in this repository (Claude Code, OpenAI Codex, Google Antigravity, OpenCode, Cursor, Gemini CLI, ...). This file is the single source of truth; `CLAUDE.md` only imports it and adds Claude-specific tool notes.
 
 This repository is a factory for **multi-version Revit add-ins (Revit 2019 → 2027)**. When the user asks for a new Revit add-in (or changes to one), you build it here with the skills in `.claude\skills\`, the Revit API/UI DLLs in `Revit Api References\`, and write the result to `OutPut\<Add-in name>\`.
 
@@ -16,13 +16,13 @@ Paths in this file are relative to the repository root (the folder that contains
 
 ## Skills = playbooks you must read
 
-A skill is a folder with a `SKILL.md`. **Before doing a kind of task below, read that skill's `SKILL.md` (and the files it points to) and follow it.** Tools that discover skills natively (Claude Code, OpenCode; Codex after `tools\Sync-AgentSkills.ps1`) load them for you - everywhere else just open the file.
+A skill is a folder with a `SKILL.md`. **Before doing a kind of task below, read that skill's `SKILL.md` (and the files it points to) and follow it.** Tools that discover skills natively (Claude Code, OpenCode; Codex and Antigravity after `tools\Sync-AgentSkills.ps1`) load them for you - everywhere else just open the file.
 
 | The user wants… | Read and follow |
 |---|---|
 | a new Revit add-in / plugin / tool | `.claude\skills\create-revit-addin\SKILL.md` (always creates `OutPut\<Name>\`) |
 | a command, button, window, panel, Revit API logic, bug fix in an existing add-in | `.claude\skills\add-revit-feature\SKILL.md` |
-| an installer / MSI / setup / package to ship (builds BOTH the all-users and the current-user MSI into `Final Installers`) | `.claude\skills\build-revit-installer\SKILL.md` |
+| an installer / MSI / setup / package to ship (builds ONE MSI that asks All users / Current user, into `Final Installers`) | `.claude\skills\build-revit-installer\SKILL.md` |
 | to test / try / debug the add-in in a running Revit (Add-In Manager, hot reload, "give me a DLL") | `.claude\skills\test-revit-addin\SKILL.md` |
 
 Do not hand-write what the scripts generate (solution, csproj files, `.projitems`, `.sln`, installer `.wixproj` / `Package.wxs`, `PackageContents.xml`).
@@ -44,7 +44,7 @@ Never invent personal or company details and never silently pick defaults for th
 8. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
 9. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
 10. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
-11. **Installers (MSI)**: yes (two: All Users needing admin + Current User without admin) / no
+11. **Installer (MSI)**: yes (one file; its first screen asks All users with admin or Current user without admin) / no
 
 Do not ask about logging or undo - those are always built in (below). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated, then continue with the UI preview below - do not scaffold or write code yet.
 
@@ -70,7 +70,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 - **ONE command opens the whole UI.** An add-in with a window or panel has exactly one external command (`ShowWindowCommand` / `ShowPanelCommand` / `HelloCommand`) that opens the entire UI; every feature (create, preview, reset, settings, open log ...) is a button inside that UI. No separate ribbon "quick action" commands unless the user asks for them. Reason: testing with Add-In Manager is then one DLL, one command. `Test-AddinConventions.ps1` rule R6 enforces it.
 - **`CommandBase`.** Every `IExternalCommand` derives from it (logging, error message with log path, `Result.Cancelled` handling).
 - **Themes** (when a UI exists): `UI\Themes\Light.xaml`, `Dark.xaml`, `Styles.xaml`, `ThemeManager.Apply(this)` in every window/panel constructor, brushes via `{DynamicResource Theme.*}`.
-- **Two installers, one folder.** Every add-in gets two MSIs from the same Release build - **All Users** (administrator needed, installs into `%ProgramData%\Autodesk\ApplicationPlugins`) and **Current User** (no admin, installs into `%APPDATA%\Autodesk\ApplicationPlugins`). Both finished files go into `OutPut\<Name>\<Name> INSTALLER\Final Installers\` (file names contain the version). Tell the user which to pick, and that only ONE of them should be installed per PC. Never install an MSI on the user's PC unless they ask.
+- **One installer.** Every add-in gets ONE MSI, `OutPut\<Name>\<Name> INSTALLER\Final Installers\<Name> <Version>.msi`. Its first screen asks **Current user only** (preselected, no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users of this PC** (administrator needed, `%ProgramData%\Autodesk\ApplicationPlugins`). It removes previous versions of the same choice (program files, and log files unless unticked) and stops if a copy exists under the other choice. Never install an MSI, or open its setup window on the user's desktop, unless they ask.
 - **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL (unique assembly name per build) that the user can load and reload in a running Revit.
 - **Ribbon icons are SVG designs, not image files.** Every push button gets its icon from `Resources\Icons\<name>.svg` through the generated `AddButton(panel, data, "<name>")` / `SvgIcon.Apply` (the SVG is drawn to a bitmap at startup, because Revit's API only takes an `ImageSource`). Never add PNG/ICO/BMP button images. The bundle/installer logo `.ico` is drawn from `main.svg` by `New-IconFromSvg.ps1`. Design rules and the supported SVG subset: `.claude\skills\add-revit-feature\reference\ribbon-icons.md`. Show the icon design in the UI preview (ribbon mock-up).
 - `Test-AddinConventions.ps1` enforces these rules (R1-R7) and runs inside `Build-AllVersions.ps1`.
@@ -112,12 +112,11 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 # render the real window (light + dark PNG) from a built DLL, to compare with the approved preview
 .\.claude\skills\test-revit-addin\scripts\Render-Xaml.ps1 -Dll "OutPut\My Addin\MyAddin.Revit.2019\bin\Debug\net48\MyAddin.dll" -Xaml "OutPut\My Addin\MyAddin.Revit.SharedProject\UI\MainWindow.xaml"
 
-# TWO MSIs -> OutPut\My Addin\My Addin INSTALLER\Final Installers\  (WiX v5 via dotnet build - no Visual Studio needed)
-#   "... - All Users (admin).msi"        installs to %ProgramData%\Autodesk\ApplicationPlugins (admin / UAC)
-#   "... - Current User (no admin).msi"  installs to %APPDATA%\Autodesk\ApplicationPlugins     (no admin)
+# ONE MSI -> OutPut\My Addin\My Addin INSTALLER\Final Installers\My Addin <version>.msi  (WiX v5 via dotnet build - no Visual Studio needed)
+#   its first screen asks: Current user (%APPDATA%, no admin) or All users (%ProgramData%, admin / UAC)
 .\.claude\skills\build-revit-installer\scripts\Build-Installer.ps1 -SolutionRoot "OutPut\My Addin"
 
-# optional: mirror the skills to .agents\skills so Codex discovers them natively (git-ignored copy)
+# optional: mirror the skills to .agents\skills so Codex and Antigravity discover them natively (git-ignored copy)
 .\tools\Sync-AgentSkills.ps1
 ```
 

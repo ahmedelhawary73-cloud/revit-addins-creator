@@ -4,10 +4,10 @@ The repository is written for **any** AI coding agent, not only Claude Code.
 
 | File | What it is |
 |---|---|
-| `AGENTS.md` | The instructions every agent follows (single source of truth). Read automatically by Codex and OpenCode, and by many other tools. |
+| `AGENTS.md` | The instructions every agent follows (single source of truth). Read automatically by Codex, Antigravity and OpenCode, and by many other tools. |
 | `CLAUDE.md` | One line importing `AGENTS.md` plus Claude Code tool notes. |
 | `.claude\skills\<skill>\SKILL.md` | Four task playbooks with scripts and templates. Plain Markdown: `AGENTS.md` tells every agent which one to read. |
-| `tools\Sync-AgentSkills.ps1` | Optional: mirrors the skills to `.agents\skills` for native skill discovery (Codex, OpenCode). |
+| `tools\Sync-AgentSkills.ps1` | Optional: mirrors the skills to `.agents\skills` for native skill discovery (Codex, Antigravity, OpenCode). |
 
 All the real work is done by PowerShell scripts, so the result is the same whichever agent drives them.
 
@@ -25,6 +25,14 @@ All the real work is done by PowerShell scripts, so the result is the same which
 3. Start with a plain request, e.g. *"Create a new Revit add-in that renames sheets."* The agent asks the intake questions, then makes the UI preview (below), waits for your approval, scaffolds, builds and reports.
 4. Codex has no inline mock-up tool: the preview is an HTML file (`OutPut\_previews\<Name>-ui-preview.html`) created by `New-UiPreview.ps1`; open it in your browser.
 5. Cloud tasks run on Linux and cannot build the Windows-only parts (WPF, the MSI); use the CLI/IDE on your Windows machine for the full flow.
+
+## Google Antigravity (app, IDE, CLI)
+
+1. Open this folder (the repository root) as the workspace. Antigravity reads `AGENTS.md` there as an always-on rule - **no `GEMINI.md` or `.agents\rules` file is needed**; adding one would only duplicate the instructions.
+2. Optional, for native skills: run `.\tools\Sync-AgentSkills.ps1` once (Antigravity discovers workspace skills in `.agents\skills`). Without it the agent still follows `AGENTS.md`, which points to each `SKILL.md`.
+3. Start with the same plain request. The agent must ask the intake questions and wait for your approval of the UI preview before it writes code.
+4. UI preview: HTML file via `New-UiPreview.ps1`, as for Codex.
+5. If Antigravity asks to approve terminal commands, allow the repository's PowerShell scripts and `dotnet`; do not give it permission to install MSIs for you unless you want that.
 
 ## OpenCode
 
@@ -47,8 +55,9 @@ Point the tool at `AGENTS.md` (most read it automatically). If it only supports 
 
 - Change the rules only in `AGENTS.md`; `CLAUDE.md` imports it.
 - Change the playbooks only in `.claude\skills`; run `tools\Sync-AgentSkills.ps1` if you use the `.agents\skills` mirror.
+- Keep `AGENTS.md` short enough to be read whole: Codex stops at 32 KiB of project instructions by default and Antigravity truncates a rule file after 24,000 bytes. Put details in the skills.
 - Generated add-ins live in `OutPut\` (git-ignored) and are independent of the agent that made them.
 
 ## What has and has not been verified
 
-The scripts, templates and instructions were developed and tested with Claude Code. The `AGENTS.md` / skills layout follows the documented conventions of Codex and OpenCode, and the UI preview HTML and the skills mirror were checked to work, but **this repository has not been run end to end inside Codex, OpenCode or ChatGPT**. Tool behaviour changes between versions - if a tool ignores `AGENTS.md`, tell it explicitly to read it first.
+The scripts, templates and instructions were developed and tested with Claude Code. The `AGENTS.md` / skills layout follows the documented conventions of Codex, Antigravity and OpenCode, and the UI preview HTML and the skills mirror were checked to work, but **this repository has not been run end to end inside Codex, Antigravity, OpenCode or ChatGPT**. Tool behaviour changes between versions - if a tool ignores `AGENTS.md`, tell it explicitly to read it first.

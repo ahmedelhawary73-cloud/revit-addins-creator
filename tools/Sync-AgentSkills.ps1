@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Mirrors .claude\skills to .agents\skills so tools that discover skills in .agents\skills (OpenAI Codex, and OpenCode)
-  load them natively. The copy is git-ignored: .claude\skills stays the single source of truth.
+  Mirrors .claude\skills to .agents\skills so tools that discover skills in .agents\skills (OpenAI Codex, Google Antigravity,
+  OpenCode) load them natively. The copy is git-ignored: .claude\skills stays the single source of truth.
 
 .DESCRIPTION
   Not needed for Claude Code (reads .claude\skills) or for any tool you point at AGENTS.md (it tells the agent which

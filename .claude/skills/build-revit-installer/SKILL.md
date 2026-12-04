@@ -1,25 +1,27 @@
 ---
 name: build-revit-installer
-description: Build or regenerate the TWO MSI installers (All Users = needs admin, Current User = no admin) of a multi-version Revit add-in created by the create-revit-addin skill, with WiX (dotnet build - no Visual Studio needed), and collect both finished files in the "Final Installers" folder. Use when the user asks for an installer, MSI, setup, deployment package, or wants to package/ship an add-in in OutPut\<Name>.
+description: Build or regenerate the MSI installer of a multi-version Revit add-in created by the create-revit-addin skill - ONE installer whose first screen asks All users (needs admin) or Current user (no admin) and removes previous versions - with WiX (dotnet build, no Visual Studio needed), collected in the "Final Installers" folder. Use when the user asks for an installer, MSI, setup, deployment package, or wants to package/ship an add-in in OutPut\<Name>.
 ---
 
-# Build the two MSI installers (WiX, no Visual Studio)
+# Build the MSI installer (one file, WiX, no Visual Studio)
 
-Works on any add-in created by `create-revit-addin` (folder `OutPut\<ProductName>\`). Every add-in gets **two** installers built from the same Release build:
+Works on any add-in created by `create-revit-addin` (folder `OutPut\<ProductName>\`). Every add-in gets **one** installer:
 
-| Installer | Needs admin? | Installs into | Visible to |
+```
+OutPut\<ProductName>\<ProductName> INSTALLER\Final Installers\<ProductName> <Version>.msi
+```
+
+## What its first screen does (standard - do not change without the user's approval)
+
+| Choice | Needs admin? | Installs into | Visible to |
 |---|---|---|---|
-| **All Users** | **Yes** (UAC prompt; strictly per-machine, `ALLUSERS=1`) | `%ProgramData%\Autodesk\ApplicationPlugins\<ProductName>.bundle\` | every Windows user of the PC |
-| **Current User** | **No** (per-user, no `ALLUSERS`) | `%APPDATA%\Autodesk\ApplicationPlugins\<ProductName>.bundle\` | only the user who installed it |
+| **Current user only** (preselected) | **No** | `%APPDATA%\Autodesk\ApplicationPlugins\<ProductName>.bundle\` | only the user who installed it |
+| **All users of this PC** (shield on Install) | **Yes** (UAC prompt) | `%ProgramData%\Autodesk\ApplicationPlugins\<ProductName>.bundle\` | every Windows user of the PC |
 
-Both put `PackageContents.xml`, `Contents\<ProductName>-LOGO.ico` and `Contents\<year>\<AssemblyName>.dll + <ProductName>.addin` for each year in the bundle.
-
-**Final files** (both, always together):
-```
-OutPut\<ProductName>\<ProductName> INSTALLER\Final Installers\
-    <ProductName> <Version> - All Users (admin).msi
-    <ProductName> <Version> - Current User (no admin).msi
-```
+- **Previous versions, same choice:** removed automatically (also installs made by the earlier two-MSI or `.vdproj` installers), and every file left in the bundle's own folders is deleted before copying.
+- **A copy under the other choice:** setup stops and says what to uninstall or delete. An installer cannot cleanly remove a copy of the other scope, and two copies would load the add-in twice.
+- **Log files:** the checkbox "Also delete my log files from previous versions" is ticked by default. It reaches only `%LOCALAPPDATA%\<Vendor>\<Product>\Logs\*.log` of the person running setup.
+- Revit models are never touched. The window is a standard Windows Installer dialog (light only).
 
 ## Build (one command, from the Creator root)
 
@@ -27,47 +29,46 @@ OutPut\<ProductName>\<ProductName> INSTALLER\Final Installers\
 .\.claude\skills\build-revit-installer\scripts\Build-Installer.ps1 -SolutionRoot "OutPut\<ProductName>"
 ```
 
-In order: Release build of all years → regenerates both WiX projects (so dependency DLLs found in each Release output are packaged) → `dotnet build -c Release` on each → copies both finished MSIs into `Final Installers` → reads each MSI back with the Windows Installer API (ALLUSERS, version, UpgradeCode, file count) and prints PASS / CHECK / FAIL. Build intermediates stay in `<ProductName> INSTALLER\CurrentUser\` and `\AllUsers\` (`bin`, `obj`, `build.log`). Use `-SkipBuild` to reuse existing Release outputs, `-Years` for a subset.
+In order: Release build of all years → regenerates the WiX project (so dependency DLLs found in each Release output are packaged) → `dotnet build -c Release` → copies the MSI into `Final Installers` → reads it back with the Windows Installer API (two-scope package, version, UpgradeCode, file count, choice screen, sequence) and prints PASS or what failed. Build intermediates stay in `<ProductName> INSTALLER\Setup\` (`bin`, `obj`, `build.log`). Use `-SkipBuild` to reuse existing Release outputs, `-Years` for a subset.
+
+## Silent installs (company roll-out)
+
+```powershell
+msiexec /i "<ProductName> <Version>.msi" /qn                                        # current user
+msiexec /i "<ProductName> <Version>.msi" /qn ALLUSERS=1 MSIINSTALLPERUSER=""        # all users, from an elevated prompt
+```
+Add `KEEPLOGS=1` to keep the log files.
 
 ## Requirements
 
-- The **.NET SDK** (already needed for the add-in) and **NuGet access**: the first build downloads the `WixToolset.Sdk` package (WiX v5, pinned to 5.0.2 in `New-RevitInstaller.ps1`). Nothing else - **no Visual Studio, no extension, no separate WiX install**.
-- If a build fails: read `<ProductName> INSTALLER\<CurrentUser|AllUsers>\build.log`. Typical causes: no NuGet access; a Release DLL missing (build Release first); a WiX validation (ICE) error after hand-editing `Package.wxs`.
+- The **.NET SDK** and **NuGet access**: the first build downloads `WixToolset.Sdk` and `WixToolset.UI.wixext` (WiX v5, pinned to 5.0.2 in `New-RevitInstaller.ps1`). **No Visual Studio, no extension, no separate WiX install.**
+- If a build fails: read `<ProductName> INSTALLER\Setup\build.log`. Typical causes: no NuGet access; a Release DLL missing (build Release first); a WiX validation (ICE) error after hand-editing `Package.wxs`.
 - Do not bump WiX to v7 or later without the user's say-so: those versions carry different (Open Source Maintenance Fee) licence terms. v5 stays under MS-RL.
-
-## Tell the user which one to use
-
-- **One person, no admin rights** (or a locked-down PC where they can't elevate) → *Current User (no admin)*.
-- **Shared PC / company roll-out / every Windows account should have the add-in** → *All Users (admin)*, run by an administrator (UAC prompt appears).
-- **Install only ONE of the two per PC.** They have different UpgradeCodes and do not replace each other; having both would make Revit load the add-in twice. To switch, uninstall one (Windows → Installed apps) before installing the other.
-- The installers show only Windows' standard progress window (no wizard pages, no licence page).
 
 ## Regenerate only (no MSI build)
 
 ```powershell
 .\.claude\skills\build-revit-installer\scripts\New-RevitInstaller.ps1 -SolutionRoot "OutPut\<ProductName>"
 ```
-Writes `CurrentUser\<ProductName> - Current User.wixproj` + `Package.wxs` and `AllUsers\<ProductName> - All Users.wixproj` + `Package.wxs` (inside `<ProductName> INSTALLER\`) from `Directory.Build.props` (Product, Company, Version, AssemblyName, contact e-mail, website) and lists both in the `.sln` under solution folder `MSI Installer` (`ActiveCfg` only, so a solution build never builds them). `Package.wxs` is generated - change the add-in props and re-run instead of hand-editing it.
+Writes `<ProductName> INSTALLER\Setup\<ProductName> - Setup.wixproj` + `Package.wxs` from `Directory.Build.props` (Product, Company, Version, AssemblyName, contact e-mail, website) and lists it in the `.sln` under solution folder `MSI Installer` (`ActiveCfg` only, so a solution build never builds it). `Package.wxs` is generated - change the add-in props or the script, do not hand-edit it.
 
-**Migration:** add-ins built with the earlier Visual Studio method have `.vdproj` files. The script reads their `UpgradeCode` (so the new MSI upgrades an MSI built the old way), writes the WiX projects, deletes the `.vdproj` files and removes them from the `.sln`. `Build-Installer.ps1` also deletes the old `Release\`, `Debug\` and `build-*.log` leftovers (build intermediates only; `Final Installers` is untouched).
+**Migration:** the earlier layouts (`AllUsers\` + `CurrentUser\` WiX projects, or Visual Studio `.vdproj` files) are converted automatically: their UpgradeCodes are kept (so the new MSI removes those installs), the old projects are deleted and removed from the `.sln`, and `Build-Installer.ps1` deletes the two replaced MSIs of the same version from `Final Installers`.
 
 ## Identity rules (important for upgrades)
 
-- Each installer has its **own** `UpgradeCode`, generated once and **never changed** (read back from its existing `Package.wxs`).
-- Component GUIDs are derived from the UpgradeCode + component id, so they are identical in every version (a Windows Installer rule).
-- `ProductCode` is new on every build; `MajorUpgrade` removes the previous version **of the same kind** (All Users replaces All Users, Current User replaces Current User), also when the version number is unchanged (`AllowSameVersionUpgrades`). Downgrades are blocked with a message.
-- New version: `create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot … -Version x.y.z`, then `Build-Installer.ps1`. Older versions' files in `Final Installers` are left in place (the file names contain the version).
+- The `UpgradeCode` (and the list of earlier ones) is generated once and **never changed** - it is read back from `Setup\Package.wxs`. Do not delete that folder.
+- Component GUIDs are derived from the UpgradeCode + component id, so they are identical in every version.
+- `ProductCode` is new on every build; `MajorUpgrade` also replaces an equal version number (`AllowSameVersionUpgrades`). Downgrades are blocked with a message.
+- New version: `create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot … -Version x.y.z`, then `Build-Installer.ps1`.
 
 ## Verification (state honestly what was and was not done)
 
-Done by `Build-Installer.ps1`: both MSIs build with 0 warnings and 0 errors (WiX runs the Windows Installer ICE validation), and each is read back (ALLUSERS = `1` for All Users / not set for Current User, version, UpgradeCode, number of files). You can also extract an MSI **without installing it**: `msiexec /a "<msi>" /qn TARGETDIR="<empty temp folder>"` - the temp folder then shows the exact bundle layout.
+Done by `Build-Installer.ps1`: the MSI builds with 0 warnings and 0 errors (WiX runs the Windows Installer ICE validation) and is read back as listed above.
 
-Runtime checks - install, Revit loads the ribbon, upgrade removes the old version, uninstall removes the bundle folder - touch the user's real `%APPDATA%` / `%ProgramData%` and Revit (the All Users MSI also needs administrator rights): do them only when the user asks, ideally on a test account, and otherwise report them as "not tested". Never install an MSI on the user's PC without being asked.
+Runtime checks - install, upgrade over an older version, the stop message, uninstall, Revit loading the add-in - change the user's real PC: do them only when the user asks, ideally on a test account, and otherwise report them as "not tested". **Never install an MSI on the user's PC without being asked, and do not even open its setup window on their desktop without asking first** (Install is one click away).
 
 ## Notes
 
-- Files are plain files; extra DLLs from the Release output (e.g. NuGet packages) are added automatically, Revit's own DLLs (`RevitAPI`, `RevitAPIUI`, `AdWindows`, `UIFramework`) never are.
-- Sources are always `bin\Release\<tfm>\` - never Debug.
-- Package is x64; no .NET Framework launch condition (Revit 2019-2024 already ships with .NET Framework 4.8, 2025+ with .NET 8 / 10).
-- Manufacturer, contact e-mail and website (Add/Remove Programs entry) come from `Directory.Build.props` (`Company`, `AddinContactEmail`, `AddinWebsite`).
-- Every component is keyed by a registry value (`HKCU` or `HKLM\Software\<Vendor>\<Product>\Installer`) - the standard way to make the same package layout valid for per-user and per-machine installs. These values are removed on uninstall.
+- Extra DLLs from the Release output (e.g. NuGet packages) are added automatically, Revit's own DLLs never are. Sources are always `bin\Release\<tfm>\`. Package is x64.
+- Manufacturer, contact e-mail and website (Add/Remove Programs entry) come from `Directory.Build.props`.
+- Design: dual-scope package (`Scope="perUserOrMachine"`: `ALLUSERS=2`, `MSIINSTALLPERUSER=1`). Components are keyed by a registry value under `HKMU\Software\<Vendor>\<Product>\Installer`. `FindRelatedProducts` is deliberately removed from the UI sequence, because previous versions must be searched after the scope is chosen.

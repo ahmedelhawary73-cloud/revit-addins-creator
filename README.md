@@ -1,6 +1,6 @@
 # Revit Add-Ins Creator
 
-An AI-agent workspace (for [Claude Code](https://claude.com/claude-code)) that creates **multi-version Revit add-ins - Revit 2019 to 2027 - from one source tree**, with an MSI installer.
+An AI-agent workspace (for [Claude Code](https://claude.com/claude-code), OpenAI Codex, Google Antigravity and similar agents) that creates **multi-version Revit add-ins - Revit 2019 to 2027 - from one source tree**, with an MSI installer.
 
 Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact e-mail, UI type, light/dark theme, Revit versions, installer), scaffolds the solution into `OutPut\<Add-in name>\`, builds every Revit year and reports the result.
 
@@ -13,7 +13,7 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 - **UI of your choice** - normal modal WPF window, modeless window, dockable panel, or no UI.
 - **SVG ribbon icons** - buttons are designed as `.svg` files and drawn at startup (no PNG button images); the installer logo `.ico` is drawn from the same SVG.
 - **Light / dark theme** (follows Revit 2024+ / Windows, or fixed).
-- **Two MSI installers** (built with WiX v5 through `dotnet build` - no Visual Studio needed), collected in `<Name> INSTALLER\Final Installers\`: **All Users** (needs admin, installs into `%ProgramData%\Autodesk\ApplicationPlugins`) and **Current User** (no admin, installs into `%APPDATA%\Autodesk\ApplicationPlugins`).
+- **One MSI installer** (built with WiX v5 through `dotnet build` - no Visual Studio needed) in `<Name> INSTALLER\Final Installers\`. Its first screen asks **Current user only** (no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users** (admin, `%ProgramData%\Autodesk\ApplicationPlugins`), and it removes previous versions.
 - A **UI preview and approval step** before any code is written: the agent shows an interactive mock-up of the window, waits for your approval, and after the build renders the real window (light and dark) so you can compare.
 - A **convention checker** that fails the build when the rules above are broken.
 - A **test DLL for Revit's Add-In Manager**: load it into a running Revit, run the commands, change the code, build again and reload - no installer and no restart (`test-revit-addin` skill).
@@ -25,7 +25,7 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 - .NET SDK 10.x (builds net48 / net8 / net10; first build downloads targeting packs from NuGet)
 - Revit is **not** needed to build (the Revit API / UI DLLs are in `Revit Api References\`); install Revit only to run and test the add-ins
 - NuGet access for the first MSI build (it downloads the WiX v5 SDK package); **no Visual Studio needed**
-- Claude Code (the skills in `.claude\skills` drive the scripts)
+- An AI coding agent: Claude Code, OpenAI Codex, Google Antigravity, OpenCode or similar (the scripts also run without one)
 
 ## Setup
 
@@ -38,7 +38,7 @@ The Revit API / UI DLLs for each year are included in `Revit Api References\`, s
 
 ## Use
 
-Open the folder in Claude Code and ask, e.g. *"Create a new Revit add-in that renames sheets"*. The agent follows `AGENTS.md` (`CLAUDE.md` for Claude Code): it asks the intake questions, runs `New-RevitAddin.ps1`, implements the feature (`add-revit-feature` skill) and builds the MSI on request (`build-revit-installer` skill).
+Open the folder in your agent (Claude Code, Codex, Antigravity, ...) and ask, e.g. *"Create a new Revit add-in that renames sheets"*. The agent follows `AGENTS.md` (`CLAUDE.md` for Claude Code): it asks the intake questions, runs `New-RevitAddin.ps1`, implements the feature (`add-revit-feature` skill) and builds the MSI on request (`build-revit-installer` skill).
 
 Without an agent, the scripts work stand-alone:
 
@@ -50,7 +50,7 @@ Without an agent, the scripts work stand-alone:
 
 ## Works with several AI tools
 
-The rules live in [`AGENTS.md`](AGENTS.md), the format read by **OpenAI Codex**, **OpenCode** and many other agents; `CLAUDE.md` imports it for **Claude Code**. The playbooks are plain Markdown in `.claude\skills\*\SKILL.md`, and all the work is done by PowerShell scripts, so any agent that can read files and run commands can drive the Creator. Tools without inline mock-ups get the UI preview as an HTML file. Setup notes for Codex, OpenCode, ChatGPT and others: [`docs/other-ai-agents.md`](docs/other-ai-agents.md). (Only Claude Code has been used end to end so far.)
+The rules live in [`AGENTS.md`](AGENTS.md), the format read by **OpenAI Codex**, **Google Antigravity**, **OpenCode** and many other agents; `CLAUDE.md` imports it for **Claude Code**. The playbooks are plain Markdown in `.claude\skills\*\SKILL.md`, and all the work is done by PowerShell scripts, so any agent that can read files and run commands can drive the Creator. Tools without inline mock-ups get the UI preview as an HTML file. Setup notes for Codex, Antigravity, OpenCode, ChatGPT and others: [`docs/other-ai-agents.md`](docs/other-ai-agents.md). (Only Claude Code has been used end to end so far.)
 
 ## Repository layout
 
@@ -58,11 +58,11 @@ The rules live in [`AGENTS.md`](AGENTS.md), the format read by **OpenAI Codex**,
 |---|---|
 | `AGENTS.md` | Instructions for any AI agent (intake questions, UI preview, rules) |
 | `CLAUDE.md` | Imports `AGENTS.md` + Claude Code tool notes |
-| `docs\` | Using other AI tools (Codex, OpenCode, ChatGPT) |
+| `docs\` | Using other AI tools (Codex, Antigravity, OpenCode, ChatGPT) |
 | `tools\` | Repository tooling (`Sync-AgentSkills.ps1`) |
 | `.claude\skills\create-revit-addin` | Scaffold script, templates, build / sync / lint scripts, design spec |
 | `.claude\skills\add-revit-feature` | Rules and patterns for adding commands, windows, panels, API logic |
-| `.claude\skills\build-revit-installer` | Generator and builder of the two MSIs (All Users + Current User) |
+| `.claude\skills\build-revit-installer` | Generator and builder of the MSI installer (all users / current user) |
 | `.claude\skills\test-revit-addin` | Builds the Add-In Manager test DLL |
 | `Revit Api References\` | Revit API / UI DLLs per year (tracked) |
 | `OutPut\` | Generated add-ins (git-ignored) |

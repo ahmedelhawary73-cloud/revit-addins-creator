@@ -1,14 +1,14 @@
 ﻿<#
 .SYNOPSIS
-  Scaffolds a complete multi-version Revit add-in solution (Revit 2019 -> 2027) + two MSI installer projects.
+  Scaffolds a complete multi-version Revit add-in solution (Revit 2019 -> 2027) + an MSI installer project.
 
 .DESCRIPTION
   Creates   <OutputRoot>\<ProductName>\   (default OutputRoot = <Creator>\OutPut) containing:
     <ProductName>.sln, Directory.Build.props/.targets, README.md, .gitignore
     <Prefix>.SharedProject\   shared project - ALL code (ExtApp, CommandBase, Logger, RevitTx, UI, themes, MultiMethod)
     <Prefix>.<year>           one csproj per Revit year (no classes, no XAML)
-    <ProductName> INSTALLER\  two WiX installer projects (All Users + Current User; no Visual Studio needed);
-                              Build-Installer.ps1 puts both finished MSIs into "Final Installers"
+    <ProductName> INSTALLER\  the WiX installer project (one MSI: all users or current user; no Visual Studio needed);
+                              Build-Installer.ps1 puts the finished MSI into "Final Installers"
   Revit API/UI DLLs are referenced (Private=False) from <Creator>\Revit Api References\<NN>\.
 
   Every generated add-in has: a log file (%LOCALAPPDATA%\<Vendor>\<Product>\Logs), commands that log and
@@ -448,7 +448,7 @@ if ($Build) {
 
 # ---------------------------------------------------------------- 7. installer project
 if (-not $SkipInstaller) {
-    Write-Host '== Generating installer projects (All Users + Current User) ==' -ForegroundColor Cyan
+    Write-Host '== Generating the installer project ==' -ForegroundColor Cyan
     $inst = Join-Path $skillRoot '..\build-revit-installer\scripts\New-RevitInstaller.ps1'
     & $inst -SolutionRoot $dest -Years $Years
 }

@@ -47,28 +47,28 @@ Why `ImplicitUsings`/`Nullable` are off: shared code must compile unchanged on n
 
 `GlobalSection(SharedMSBuildProjectFiles)`: `…projitems*{shared-guid}*SharedItemsImports = 13` and `…projitems*{project-guid}*SharedItemsImports = 5` for each SDK-style project. The shared project has no configuration lines. The installer has `ActiveCfg` only (no `Build.0`). `dotnet sln add` cannot add `.shproj`, so the script writes the `.sln` text itself (`dotnet new sln` would create `.slnx` on SDK 10).
 
-## Installer layout (two installers)
+## Installer layout (one installer, two scopes)
 
-Both MSIs contain the same bundle; only the root folder and the privilege differ:
+One MSI; its first screen chooses the root folder and the privilege:
 
 ```
-<root>Autodesk\ApplicationPlugins\<ProductName>.bundle\     (property BUNDLEFOLDER, AlwaysCreate)
+<root>Autodesk\ApplicationPlugins\<ProductName>.bundle\
 ├─ PackageContents.xml
 └─ Contents\
    ├─ <ProductName>-LOGO.ico
    └─ 2019 … 2027\  <AssemblyName>.dll (+ dependency DLLs) + <ProductName>.addin
 ```
 
-| Installer | `<root>` | `InstallAllUsers` / `ALLUSERS` | Admin |
+| Choice on the first screen | `<root>` | Properties | Admin |
 |---|---|---|---|
-| Current User | `[AppDataFolder]` (`%APPDATA%`) | `Scope="perUser"` → `ALLUSERS` not set | no |
-| All Users | `[CommonAppDataFolder]` (`%ProgramData%`) | `Scope="perMachine"` → `ALLUSERS=1` (strictly per-machine) | yes (UAC) |
+| Current user (preselected) | `[AppDataFolder]` (`%APPDATA%`) | `ALLUSERS=2`, `MSIINSTALLPERUSER=1` | no |
+| All users | `[CommonAppDataFolder]` (`%ProgramData%`) | `ALLUSERS=1` | yes (UAC) |
 
-The installers are **WiX v5** projects (`WixToolset.Sdk`, an MSBuild SDK restored from NuGet - no Visual Studio, no extension). They live in `<ProductName> INSTALLER\CurrentUser\` and `\AllUsers\` (each `<ProductName> - <Kind>.wixproj` + a generated `Package.wxs`); an empty `Directory.Build.props/.targets` in `<ProductName> INSTALLER\` keeps the add-in's build settings out of them. `Build-Installer.ps1` runs `dotnet build -c Release` on each, copies the finished, versioned MSIs to `<ProductName> INSTALLER\Final Installers\` and reads each MSI back (ALLUSERS, version, file count). No `setup.exe` is produced. The solution lists both projects under "MSI Installer" with `ActiveCfg` only, so `Build-AllVersions` / a solution build never builds them.
+The installer is a **WiX v5** project (`WixToolset.Sdk` + `WixToolset.UI.wixext`, restored from NuGet - no Visual Studio) in `<ProductName> INSTALLER\Setup\` (`<ProductName> - Setup.wixproj` + a generated `Package.wxs`); an empty `Directory.Build.props/.targets` in `<ProductName> INSTALLER\` keeps the add-in's build settings out of it. `Build-Installer.ps1` runs `dotnet build -c Release`, copies `<ProductName> <Version>.msi` to `Final Installers\` and reads it back. The solution lists the project under "MSI Installer" with `ActiveCfg` only.
 
 Sources are the **Release** outputs (`<Prefix>.<year>\bin\Release\<tfm>\`). The reference installer wrongly points at Debug.
 
-Package properties: `MajorUpgrade` (with `AllowSameVersionUpgrades`, so a rebuilt 1.0.0 replaces 1.0.0), `x64` platform, one component per bundle folder keyed by a registry value (valid for per-user and per-machine; component GUIDs are derived from the UpgradeCode so they never change between versions), empty folders removed on uninstall, no UI dialogs beyond the standard progress window. Each installer keeps its own `UpgradeCode` (generated once, read back from its `Package.wxs`; a `.vdproj` from the earlier Visual Studio method is migrated, keeping its UpgradeCode); `ProductCode` is new for every build. The two installers do not replace each other: install only one per PC. WiX is pinned to 5.0.2 (`$WixSdkVersion` in `New-RevitInstaller.ps1`): v7+ has different licence terms (Open Source Maintenance Fee).
+Package behaviour: dual scope (`Scope="perUserOrMachine"`, folder moved to `%APPDATA%` by `SetDirectory` for the current user), a custom first screen (scope + "delete log files"), `MajorUpgrade` with `AllowSameVersionUpgrades` plus `Upgrade` entries for earlier installers of the same add-in, `RemoveFile` of everything in the bundle folders before copying, a stop message when a copy of the other scope exists, `x64`, one component per bundle folder keyed by an `HKMU` registry value (GUIDs derived from the UpgradeCode). `FindRelatedProducts` runs only in the execute sequence, after the scope is known. Details and silent-install switches: `build-revit-installer\SKILL.md`. WiX is pinned to 5.0.2 (`$WixSdkVersion` in `New-RevitInstaller.ps1`): v7+ has different licence terms (Open Source Maintenance Fee).
 
 ## Pitfalls
 

@@ -57,5 +57,5 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Optional mirror of the skills for Codex/OpenCode (see tools/Sync-AgentSkills.ps1)
+# Optional mirror of the skills for Codex/Antigravity/OpenCode (see tools/Sync-AgentSkills.ps1)
 .agents/

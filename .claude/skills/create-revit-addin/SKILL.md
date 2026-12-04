@@ -35,7 +35,7 @@ Choices, one `AskUserQuestion` call (4 questions):
 | 8 | UI | Normal modal WPF window → `-UiType Window` · Modeless window → `Modeless` · Dockable panel → `Dockable` · No UI → `None` |
 | 9 | Theme | Light + dark, follows Revit/Windows → `-Theme Auto` · Light only → `Light` · Dark only → `Dark` |
 | 10 | Revit versions | All available years (list them) → omit `-Years` · Custom range → `-Years 2023,2024,2025` |
-| 11 | MSI installers | Yes (two MSIs: All Users needing admin + Current User without admin) → default · No → `-SkipInstaller` |
+| 11 | MSI installer | Yes (one MSI that asks All users / Current user on its first screen) → default · No → `-SkipInstaller` |
 
 Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short summary (name, vendor, UI, theme, years, installer, output folder).
 
@@ -79,8 +79,8 @@ OutPut\<Name>\
 │   ├─ Revit\    MultiMethod.cs          ← the ONLY file with #if R20xx
 │   └─ Resources\Icons\*.svg (ribbon icon designs) + <Name>-LOGO.ico (drawn from main.svg), Embedded resource\
 ├─ <Prefix>.<year>\                    csproj only (2019-2024 net48, 2025-2026 net8.0-windows, 2027 net10.0-windows)
-└─ <Name> INSTALLER\                   two WiX projects (AllUsers\ + CurrentUser\ : .wixproj + Package.wxs)
-    └─ Final Installers\               the two finished MSIs (created by Build-Installer.ps1)
+└─ <Name> INSTALLER\                   WiX project (Setup\ : .wixproj + Package.wxs)
+    └─ Final Installers\               <Name> <Version>.msi (created by Build-Installer.ps1)
 ```
 `<Prefix>` = `<PascalCaseName>.Revit`. UI `None` omits `UI\` and themes; `Window` also generates `RevitActionHandler` because `MainWindow` shares its constructor with the modeless variant.
 
@@ -109,8 +109,8 @@ OutPut\<Name>\
 - [ ] UI add-in has exactly ONE command that opens the whole UI (convention R6) - tell the user to run that one command in Add-In Manager
 - [ ] Ribbon icons are SVG (`Resources\Icons\*.svg` through `AddButton`, rule R7); the placeholder `main.svg` is replaced by a real design that was shown in the UI preview; no PNG button images
 - [ ] Debug + Release succeed for every selected year
-- [ ] Two installer projects generated (All Users + Current User); both MSIs built from Release outputs and present in `<Name> INSTALLER\Final Installers\` (if requested); `ALLUSERS` checked (1 / not set)
-- [ ] Not tested (say so): loading in Revit, Ctrl+Z in Revit, MSI install/upgrade/uninstall (both kinds)
+- [ ] Installer project generated; the MSI built from Release outputs, verified by `Build-Installer.ps1` and present in `<Name> INSTALLER\Final Installers\` (if requested)
+- [ ] Not tested (say so): loading in Revit, Ctrl+Z in Revit, MSI install/upgrade/uninstall (both choices)
 
 ## Scripts
 

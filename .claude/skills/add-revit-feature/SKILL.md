@@ -52,7 +52,7 @@ If the request adds or changes a window, panel, dialog or ribbon layout, **show 
 - User cancellation (`Autodesk.Revit.Exceptions.OperationCanceledException`) is handled by `CommandBase` → `Result.Cancelled`.
 - New command = new class + button in `ExtApp.cs` (`PushButtonData(name, text, AssemblyPath, typeof(X).FullName)`), then Sync + build.
 - Third-party NuGet packages: add `PackageReference` to **each** version project csproj (version compatible per TFM). `New-RevitInstaller.ps1` ships DLLs found in the Release outputs; rebuild the installer afterwards.
-- Do not change `AssemblyName`, `AddInId`, `FullClassName`, the dockable pane GUID or the installer `UpgradeCode`s (All Users and Current User) of an existing add-in.
+- Do not change `AssemblyName`, `AddInId`, `FullClassName`, the dockable pane GUID or the installer `UpgradeCode` (in `<Name> INSTALLER\Setup\Package.wxs`) of an existing add-in.
 - Keep the add-in loadable on every selected year: avoid APIs missing in older years unless wrapped in `MultiMethod`.
 - Never put the user's personal data (name, e-mail, paths) into code; vendor data comes from the generated props/PackageContents.
 
