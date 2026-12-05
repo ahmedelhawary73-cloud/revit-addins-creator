@@ -1,6 +1,6 @@
 # UI preview before implementation
 
-Rule (AGENTS.md): after the intake and before any code, show the user the UI as an image and get approval. This file is the how-to. Paths are relative to the repository root.
+Rule (AGENTS.md): always suggest the UI before implementing. After the intake and before any code, propose the design yourself, show it as an image and get approval. This file is the how-to. Paths are relative to the repository root.
 
 ## 1. What to show
 

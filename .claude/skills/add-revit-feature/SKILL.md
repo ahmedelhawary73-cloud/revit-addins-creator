@@ -14,9 +14,9 @@ Read `Directory.Build.props` first: `AddinUiType` (None/Window/Modeless/Dockable
 
 If the request leaves open what the feature should do, which UI it needs (window / modeless / dockable), where the button goes, or which Revit versions must support it, ask the user (`AskUserQuestion` for choices) before coding.
 
-## UI changes: preview first
+## Always suggest the UI first
 
-If the request adds or changes a window, panel, dialog or ribbon layout, **show the user the UI as an interactive preview and get approval before writing the code** (`AGENTS.md`, `create-revit-addin/reference/ui-preview.md`). If they reject it, ask what is wrong and show several labelled alternatives rather than guessing again. After building, render the real window with `test-revit-addin\scripts\Render-Xaml.ps1`, check the images, and show them.
+If the request changes anything the user sees or clicks, however small (button, field, option, message, window, panel, dialog, ribbon), **propose the design yourself, show it as an interactive preview and get approval before writing the code**. If nothing visible changes, say "no UI change" in one line before coding. Details: (`AGENTS.md`, `create-revit-addin/reference/ui-preview.md`). If they reject it, ask what is wrong and show several labelled alternatives rather than guessing again. After building, render the real window with `test-revit-addin\scripts\Render-Xaml.ps1`, check the images, and show them.
 
 ## Workflow
 

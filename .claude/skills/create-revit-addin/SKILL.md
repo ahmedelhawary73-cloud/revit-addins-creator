@@ -42,9 +42,9 @@ Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short
 
 **Ribbon tab:** always assume the tab may already exist. The generated `app\RibbonBuilder.cs` reuses an existing tab / panel and adds to it, creates a missing custom tab, and falls back to the Add-Ins tab if that fails. The script refuses Revit's other built-in tabs (Architecture, Structure, Modify, Manage ...) because the API cannot add panels there - explain that and ask for another name.
 
-## Step 1b - preview the UI and get approval (mandatory, before Step 2)
+## Step 1b - always suggest the UI and get approval (mandatory, before Step 2)
 
-Do **not** scaffold or write code until the user has approved the UI. Follow `reference/ui-preview.md`:
+**Propose the design yourself** (layout, controls, defaults, labels, messages), even when the user did not describe a UI. Do **not** scaffold or write code until the user has approved it. Follow `reference/ui-preview.md`:
 
 1. Build an interactive mock-up of the window / panel (inline widget tools such as Claude Code's `visualize`; otherwise `scripts\New-UiPreview.ps1` creates an HTML file to edit and open - see `reference/ui-preview.md`) (or the ribbon for "No UI") with the real labels, controls, defaults and buttons, in the chosen UI type and theme(s); make it interactive where useful.
 2. State what is illustrative and list the behaviour decisions (units, limits, what each button does).

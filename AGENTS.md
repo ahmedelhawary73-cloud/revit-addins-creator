@@ -49,9 +49,9 @@ Never invent personal or company details and never silently pick defaults for th
 
 Do not ask about logging or undo - those are always built in (below). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated, then continue with the UI preview below - do not scaffold or write code yet.
 
-## PREVIEW the UI and get approval BEFORE implementing (mandatory)
+## ALWAYS SUGGEST the UI first: preview and approval BEFORE any code (mandatory)
 
-Once you understand the add-in and have all the answers, **show the user the UI as an image or interactive mock-up and wait for approval before you scaffold or write any feature code.** This applies to a new add-in and to any later request that adds or changes a window, panel or dialog (for an add-in without UI, preview the ribbon: tab, panel, buttons, tooltips). Any ribbon mock-up shows the chosen tab name.
+Once you understand the add-in and have all the answers, **show the user the UI as an image or interactive mock-up and wait for approval before you scaffold or write any feature code.** **Propose the design yourself** - layout, controls, defaults, button labels and messages - even when the user did not describe or ask for a UI; never wait for them to design it, and never go straight to code. This applies to a new add-in and to any later request that changes what the user sees or clicks, however small (one new button, field, option or message; a window, panel, dialog or ribbon change). If a request changes nothing visible, say "no UI change" in one line before you start coding (for an add-in without UI, preview the ribbon: tab, panel, buttons, tooltips). Any ribbon mock-up shows the chosen tab name.
 
 1. **Make the preview** - an interactive mock-up of the real window with the real labels, controls, default values, buttons and messages, in the chosen UI type (modal / modeless window or dockable panel width) and theme (light, and dark when the add-in supports it). Make it interactive where that explains the behaviour (a slider or field that redraws a drawing, buttons that change the status text). Use the best option your tool offers:
    - **Inline widgets / artifacts / canvas** (Claude Code's `visualize` tools, ChatGPT canvas ...): show the mock-up inline.
@@ -86,8 +86,9 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 5. After adding/removing files in the shared project, run `Sync-SharedProject.ps1`; never hand-edit the `.projitems`.
 6. **Always build every selected year (Debug + Release) before saying "done"** - `Build-AllVersions.ps1`. Report PASS/FAIL per year with real output, including warnings.
 7. **Do not deploy to the user's Revit unless asked.** Verification builds use `-p:CopyToBundle=false` (the scripts do). A plain Debug build copies into `%APPDATA%\Autodesk\ApplicationPlugins\<Name>.bundle`; only do that on request, with Revit closed.
-8. Never say an add-in "works in Revit" / "undoes with one Ctrl+Z" / "installs cleanly" unless it was actually loaded / installed and tried. Say what was verified (compiled, MSI built, conventions checked) and what was not.
-9. **No personal data in the repository.** Vendor, e-mail and website exist only in a generated add-in (inside `OutPut`, which is git-ignored). Do not write the user's name, e-mail, machine paths or test data into skills, templates, scripts or docs. Clean up test log folders you create under `%LOCALAPPDATA%`.
+8. **Never write feature code before the user approved the UI you suggested** (see "ALWAYS SUGGEST the UI first"). A detailed request, a small change or "just do it quickly" is not an approval of a design they have not seen.
+9. Never say an add-in "works in Revit" / "undoes with one Ctrl+Z" / "installs cleanly" unless it was actually loaded / installed and tried. Say what was verified (compiled, MSI built, conventions checked) and what was not.
+10. **No personal data in the repository.** Vendor, e-mail and website exist only in a generated add-in (inside `OutPut`, which is git-ignored). Do not write the user's name, e-mail, machine paths or test data into skills, templates, scripts or docs. Clean up test log folders you create under `%LOCALAPPDATA%`.
 
 ## Quick commands (PowerShell, from the repository root)
 
