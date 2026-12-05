@@ -47,6 +47,7 @@ If the request adds or changes a window, panel, dialog or ribbon layout, **show 
 
 - **Stay Add-In Manager friendly:** a command must work when it is run from a DLL loaded with Add-In Manager, i.e. without `ExtApp.OnStartup` having run - create handlers/windows inside the command, never read startup-only statics (`ExtApp.ActionHandler` exists only for the dockable panel). Details: `test-revit-addin` skill.
 - Revit API only on Revit's main thread. Modeless windows/panels must use `RevitActionHandler` (`Post` for read-only work, `PostModelChange` for changes); create the handler once in an API context (`OnStartup` or a command's `Run`).
+- **Ribbon tab / panel:** assume they may already exist. Get the panel only through `RibbonBuilder.GetOrCreatePanel(application, ExtApp.TabName, name)` and add buttons with `AddButton` (it skips one that is already there); never call `CreateRibbonTab` / `CreateRibbonPanel` yourself (rule R8). Keep an existing add-in's tab unless the user asks to move it. An add-in generated before `RibbonBuilder` existed: copy `create-revit-addin\templates\RibbonBuilder.cs.tmpl` to `app\RibbonBuilder.cs` (set the namespace) when you change its ribbon, then Sync.
 - Own WPF windows to Revit: `new WindowInteropHelper(win).Owner = uiApp.MainWindowHandle`.
 - Never keep `Document`/`UIDocument`/`Element` references in statics across commands.
 - User cancellation (`Autodesk.Revit.Exceptions.OperationCanceledException`) is handled by `CommandBase` → `Result.Cancelled`.

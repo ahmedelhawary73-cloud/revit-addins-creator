@@ -22,22 +22,25 @@ Free text, one chat message:
 |---|---|---|
 | 1 | Add-in name | `-ProductName` (output folder `OutPut\<name>`) |
 | 2 | What should it do? | features to implement afterwards |
-| 3 | Vendor / company / author name | `-Vendor` (ribbon tab, manufacturer, log folder) |
+| 3 | Vendor / company / author name | `-Vendor` (manufacturer, log folder) |
 | 4 | VendorId (≤ 4 letters; suggest first letters of the vendor) | `-VendorId` |
 | 5 | Contact e-mail (may decline) | `-ContactEmail` |
 | 6 | Website (optional) | `-Website` |
 | 7 | Version (suggest 1.0.0) | `-Version` |
+| 8 | Ribbon tab: **Add-Ins** (default, offer it first) or another tab name (`Analyze`, a new tab, or the exact name of an existing add-in tab) | `-TabName` |
 
 Choices, one `AskUserQuestion` call (4 questions):
 
 | # | Question | Options → parameter |
 |---|---|---|
-| 8 | UI | Normal modal WPF window → `-UiType Window` · Modeless window → `Modeless` · Dockable panel → `Dockable` · No UI → `None` |
-| 9 | Theme | Light + dark, follows Revit/Windows → `-Theme Auto` · Light only → `Light` · Dark only → `Dark` |
-| 10 | Revit versions | All available years (list them) → omit `-Years` · Custom range → `-Years 2023,2024,2025` |
-| 11 | MSI installer | Yes (one MSI that asks All users / Current user on its first screen) → default · No → `-SkipInstaller` |
+| 9 | UI | Normal modal WPF window → `-UiType Window` · Modeless window → `Modeless` · Dockable panel → `Dockable` · No UI → `None` |
+| 10 | Theme | Light + dark, follows Revit/Windows → `-Theme Auto` · Light only → `Light` · Dark only → `Dark` |
+| 11 | Revit versions | All available years (list them) → omit `-Years` · Custom range → `-Years 2023,2024,2025` |
+| 12 | MSI installer | Yes (one MSI that asks All users / Current user on its first screen) → default · No → `-SkipInstaller` |
 
-Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short summary (name, vendor, UI, theme, years, installer, output folder).
+Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short summary (name, vendor, ribbon tab, UI, theme, years, installer, output folder).
+
+**Ribbon tab:** always assume the tab may already exist. The generated `app\RibbonBuilder.cs` reuses an existing tab / panel and adds to it, creates a missing custom tab, and falls back to the Add-Ins tab if that fails. The script refuses Revit's other built-in tabs (Architecture, Structure, Modify, Manage ...) because the API cannot add panels there - explain that and ask for another name.
 
 ## Step 1b - preview the UI and get approval (mandatory, before Step 2)
 
@@ -52,7 +55,7 @@ Do **not** scaffold or write code until the user has approved the UI. Follow `re
 
 ```powershell
 .\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "<name>" -Vendor "<vendor>" -VendorId <ID> `
-    -ContactEmail "<mail>" -Website "<url>" -UiType <None|Window|Modeless|Dockable> -Theme <Auto|Light|Dark> -Build
+    -ContactEmail "<mail>" -Website "<url>" -TabName "<tab, default Add-Ins>" -UiType <None|Window|Modeless|Dockable> -Theme <Auto|Light|Dark> -Build
 ```
 Creates `OutPut\<name>\`, runs the convention check, builds Debug + Release for every year **without deploying to Revit**, then generates the installer project. Expect `Convention check passed`, `All N builds PASSED`, `DONE: <path>`. The script refuses to overwrite an existing folder.
 
@@ -72,7 +75,7 @@ OutPut\<Name>\
 ├─ Directory.Build.props               names, version, vendor/e-mail/website, UI type, theme, RvtDllDir (relative path to Revit Api References)
 ├─ Directory.Build.targets             R20xx / _OR_GREATER / _OR_LESS symbols + Debug copy-to-bundle
 ├─ <Prefix>.SharedProject\
-│   ├─ app\      ExtApp, CommandBase, ONE command (HelloCommand | ShowPanelCommand), <Name>.addin, PackageContents.xml
+│   ├─ app\      ExtApp, RibbonBuilder (reuses an existing tab / panel), CommandBase, ONE command (HelloCommand | ShowPanelCommand), <Name>.addin, PackageContents.xml
 │   │             (OpenLogCommand only for "No UI" add-ins; otherwise "Open log" is a button inside the UI)
 │   ├─ Core\     Logger, RevitTx (one Ctrl+Z), SvgRenderer + SvgIcon (ribbon icons from SVG), RevitActionHandler (Window/Modeless/Dockable)
 │   ├─ UI\       MainWindow | MainPanel + PaneProvider, Themes\ (Light, Dark, Styles, ThemeManager)
@@ -96,7 +99,8 @@ OutPut\<Name>\
 
 ## Final checklist (report each as PASS/FAIL)
 
-- [ ] Intake answered by the user (vendor, e-mail, UI, theme, years, installer)
+- [ ] Intake answered by the user (vendor, e-mail, ribbon tab, UI, theme, years, installer)
+- [ ] Ribbon tab is the one the user chose; tabs / panels are created only in `app\RibbonBuilder.cs`, which reuses existing ones (rule R8)
 - [ ] UI preview shown and **approved** before any code was written; the built window matches it (real window rendered with `Render-Xaml.ps1` and shown to the user)
 - [ ] Add-in lives in `OutPut\<ProductName>\`; repo files untouched
 - [ ] Shared project: `.shproj` + `.projitems`, same GUID in `.shproj`, `.projitems`, `.sln`
@@ -117,7 +121,7 @@ OutPut\<Name>\
 | Script | Purpose |
 |---|---|
 | `Get-RevitReferences.ps1` | Copy Revit DLLs of installed Revit versions into `Revit Api References` |
-| `New-RevitAddin.ps1` | Scaffold. `-ProductName`, `-Vendor` (required); `-VendorId`, `-ContactEmail`, `-Website`, `-UiType`, `-Theme`, `-Version`, `-AssemblyName`, `-RootNamespace`, `-Years`, `-OutputRoot`, `-RevitRefsDir`, `-SkipInstaller`, `-Build`, `-Force` |
+| `New-RevitAddin.ps1` | Scaffold. `-ProductName`, `-Vendor` (required); `-TabName`, `-VendorId`, `-ContactEmail`, `-Website`, `-UiType`, `-Theme`, `-Version`, `-AssemblyName`, `-RootNamespace`, `-Years`, `-OutputRoot`, `-RevitRefsDir`, `-SkipInstaller`, `-Build`, `-Force` |
 | `Sync-SharedProject.ps1 -SolutionRoot` | Regenerate `.projitems` |
 | `Build-AllVersions.ps1 -SolutionRoot` | Convention check + build all years, PASS/FAIL table. `-Configuration`, `-Years`, `-CheckSymbols`, `-Deploy`, `-SkipConventions` |
 | `Test-AddinConventions.ps1 -SolutionRoot` | Architecture rules linter |

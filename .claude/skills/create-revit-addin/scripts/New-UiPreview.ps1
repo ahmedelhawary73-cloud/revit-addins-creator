@@ -11,7 +11,7 @@
 
 .PARAMETER Name     Add-in name (used in the title and the file name).
 .PARAMETER UiType   Window | Modeless | Dockable | None (None shows a ribbon mock-up).
-.PARAMETER Vendor   Optional ribbon tab text for the "None" mock-up (default: your vendor name placeholder).
+.PARAMETER TabName  Ribbon tab shown in the "None" mock-up (default: Add-Ins).
 .PARAMETER OutDir   Output folder (default <Creator>\OutPut\_previews).
 .PARAMETER Open     Open the file in the default browser.
 .PARAMETER Force    Overwrite an existing preview file (by default an existing file is kept so edits are not lost).
@@ -23,7 +23,7 @@
 param(
     [Parameter(Mandatory)][string]$Name,
     [ValidateSet('Window', 'Modeless', 'Dockable', 'None')][string]$UiType = 'Window',
-    [string]$Vendor = 'Your Company',
+    [string]$TabName = 'Add-Ins',
     [string]$OutDir,
     [switch]$Open,
     [switch]$Force
@@ -36,7 +36,6 @@ if (-not $OutDir) { $OutDir = Join-Path $creatorRoot 'OutPut\_previews' }
 
 $Name = $Name.Trim()
 if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-]*$') { throw "Name '$Name' may only contain letters, digits, space, '_', '-' and '.'" }
-if ($Vendor -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-]*$') { throw "Vendor '$Vendor' may only contain letters, digits, space, '_', '-' and '.'" }
 
 $width = switch ($UiType) { 'Dockable' { 340 } 'None' { 640 } default { 420 } }
 $target = Join-Path $OutDir "$Name-ui-preview.html"
@@ -46,7 +45,7 @@ if ((Test-Path $target) -and -not $Force) {
     Write-Host "Preview already exists (kept, so your edits are not lost): $target  (use -Force to start over)"
 } else {
     $html = [IO.File]::ReadAllText((Join-Path $skillRoot 'templates\ui-preview.html.tmpl'))
-    $html = $html.Replace('__PRODUCT__', $Name).Replace('__UITYPE__', $UiType).Replace('__WIDTH__', "$width").Replace('__VENDOR_TAB__', $Vendor)
+    $html = $html.Replace('__PRODUCT__', $Name).Replace('__UITYPE__', $UiType).Replace('__WIDTH__', "$width").Replace('__RIBBON_TAB__', [System.Net.WebUtility]::HtmlEncode($TabName))
     [IO.File]::WriteAllText($target, $html, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Created UI preview template: $target"
 }

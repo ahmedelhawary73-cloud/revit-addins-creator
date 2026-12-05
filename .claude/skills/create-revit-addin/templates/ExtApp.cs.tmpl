@@ -6,7 +6,7 @@ namespace __NAMESPACE__
 {
     /// <summary>
     /// Revit entry point (referenced by FullClassName in __PRODUCT__.addin).
-    /// Builds the ribbon: tab "__VENDOR__" > panel "__PRODUCT__" > buttons. Starts logging.
+    /// Builds the ribbon: tab TabName > panel "__PRODUCT__" > buttons (see RibbonBuilder). Starts logging.
     /// OnStartup tolerates running twice in one Revit session (Add-In Manager): no duplicate ribbon / handlers.
     /// IMPORTANT: commands must NOT depend on anything OnStartup sets up - they also run when the DLL is loaded
     /// with Add-In Manager and OnStartup never ran.
@@ -14,7 +14,7 @@ namespace __NAMESPACE__
     public class ExtApp : IExternalApplication
     {
         public const string ProductName = "__PRODUCT__";
-        public const string TabName = "__VENDOR__";
+        public const string TabName = "__TABNAME__";   // "Add-Ins" = Revit's own tab; an existing tab is reused
         private static bool _exceptionLoggingRegistered;
 __EXTRA_MEMBERS__
         public static string AssemblyPath
@@ -29,20 +29,10 @@ __EXTRA_MEMBERS__
                 Logger.Initialize(application.ControlledApplication.VersionNumber);
                 RegisterExceptionLogging();
 __PANE_REGISTRATION__
-                // The tab is shared by every add-in of the same vendor - ignore "already exists".
-                try { application.CreateRibbonTab(TabName); }
-                catch (Exception) { }
-
-                if (PanelExists(application))
-                {
-                    Logger.Info("Ribbon panel '" + ProductName + "' already exists - not created again");
-                }
-                else
-                {
-                    RibbonPanel panel = application.CreateRibbonPanel(TabName, ProductName);
+                // Existing tabs / panels are reused - never call CreateRibbonTab / CreateRibbonPanel directly.
+                RibbonPanel panel = RibbonBuilder.GetOrCreatePanel(application, TabName, ProductName);
 __BUTTONS__
 __OPENLOG_BUTTON__
-                }
 
                 Logger.Info("Startup completed");
                 return Result.Succeeded;
@@ -64,17 +54,13 @@ __OPENLOG_BUTTON__
         // Every ribbon button gets its icon from an SVG design (Resources\Icons\<iconName>.svg), never from a PNG/ICO file.
         private static void AddButton(RibbonPanel panel, PushButtonData data, string iconName)
         {
+            if (RibbonBuilder.HasItem(panel, data.Name))
+            {
+                Logger.Info("Ribbon button '" + data.Name + "' already exists - not added again");
+                return;
+            }
             SvgIcon.Apply(data, iconName);
             panel.AddItem(data);
-        }
-
-        private static bool PanelExists(UIControlledApplication application)
-        {
-            foreach (RibbonPanel existing in application.GetRibbonPanels(TabName))
-            {
-                if (existing.Name == ProductName) return true;
-            }
-            return false;
         }
 
         // Log exceptions that come from this add-in and would otherwise vanish (or crash Revit).

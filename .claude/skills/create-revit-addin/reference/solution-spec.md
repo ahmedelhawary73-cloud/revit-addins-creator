@@ -36,6 +36,12 @@ Additions on top of the basic multi-version layout: logging (`Core\Logger.cs`), 
 
 Why `ImplicitUsings`/`Nullable` are off: shared code must compile unchanged on net48 and net8/net10; use explicit `using` directives.
 
+## Ribbon tab and panel
+
+- The tab is an intake answer (`-TabName`, default `Add-Ins`; stored as `ExtApp.TabName` and `AddinRibbonTab` in `Directory.Build.props`).
+- `app\RibbonBuilder.cs` is the only code that creates tabs / panels. `Add-Ins` and `Analyze` use the `Tab` enum overloads; other names are custom tabs. `CreateRibbonTab` throws when the tab already exists, so the failure is checked with `GetRibbonPanels(name)` and the tab reused; a panel with the same name is reused; buttons already on it are skipped (`AddItem` would throw). If a custom tab is unusable (for example Revit's limit on custom tabs), the panel goes to Add-Ins.
+- Public API limit: panels cannot be added to the other built-in tabs; the scaffold script rejects those names.
+
 ## Solution file facts
 
 | Item | GUID |

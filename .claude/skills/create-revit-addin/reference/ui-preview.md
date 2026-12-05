@@ -8,7 +8,7 @@ Rule (AGENTS.md): after the intake and before any code, show the user the UI as 
 |---|---|
 | Modal / modeless window | The window at its real width (about 340-420 px) with every control |
 | Dockable panel | The panel at docked width (about 300-360 px), as it would sit beside the Revit canvas |
-| No UI | The ribbon: tab, panel, button names, tooltips, which command each button runs |
+| No UI | The ribbon: tab (the one the user chose, default Add-Ins; `-TabName` for the HTML mock-up), panel, button names, tooltips, which command each button runs |
 
 Ribbon buttons have an **SVG icon design** (`add-revit-feature\reference\ribbon-icons.md`): draw it in the preview too (inline `<svg>`, 32 x 32 viewBox, shown at 32 and 16 px) so the user approves the icon with the rest.
 

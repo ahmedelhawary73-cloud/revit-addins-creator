@@ -15,7 +15,9 @@
   report errors (CommandBase), and RevitTx so each command is ONE Ctrl+Z.
 
 .PARAMETER ProductName   Add-in name. Becomes the output sub-folder, bundle name, MSI product name, ribbon panel.
-.PARAMETER Vendor        Company / author name (ribbon tab, manufacturer, log folder). REQUIRED - ask the user.
+.PARAMETER Vendor        Company / author name (manufacturer, log folder). REQUIRED - ask the user.
+.PARAMETER TabName       Ribbon tab for the add-in's panel (default 'Add-Ins', Revit's own tab). Ask the user. 'Analyze' or any custom
+                         name also works; an existing tab is reused, a missing custom tab is created.
 .PARAMETER VendorId      Autodesk VendorId, up to 4 letters recommended (default: first 4 letters of Vendor).
 .PARAMETER ContactEmail  Support e-mail (PackageContents, installer). Optional.
 .PARAMETER Website       Support URL (PackageContents, installer). Optional.
@@ -38,6 +40,7 @@
 param(
     [Parameter(Mandatory)][string]$ProductName,
     [Parameter(Mandatory)][string]$Vendor,
+    [string]$TabName = 'Add-Ins',
     [string]$VendorId,
     [string]$ContactEmail = '',
     [string]$Website = '',
@@ -69,6 +72,13 @@ if (-not $RevitRefsDir) { $RevitRefsDir = Join-Path $creatorRoot 'Revit Api Refe
 $ProductName = $ProductName.Trim(); $Vendor = $Vendor.Trim()
 if ($ProductName -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-]*$') { throw "ProductName '$ProductName' may only contain letters, digits, space, '_', '-' and '.'" }
 if ($Vendor   -notmatch '^[A-Za-z0-9][A-Za-z0-9 _.\-]*$')    { throw "Vendor '$Vendor' may only contain letters, digits, space, '_', '-' and '.'" }
+# ribbon tab: the API can add panels only to Add-Ins, Analyze and custom tabs - not to Revit's other built-in tabs
+$TabName = $TabName.Trim()
+if (-not $TabName -or ($TabName -replace '[ \-]', '') -eq 'addins') { $TabName = 'Add-Ins' }
+elseif ($TabName -eq 'analyze') { $TabName = 'Analyze' }
+if ($TabName -notmatch '^[^"\\<>\r\n\t]{1,64}$') { throw "TabName '$TabName' may not contain quotes, backslashes or < >, and is limited to 64 characters" }
+$reservedTabs = 'File','Architecture','Structure','Steel','Precast','Systems','Insert','Annotate','Massing & Site','Massing and Site','Collaborate','View','Manage','Modify'
+if ($reservedTabs -contains $TabName) { throw "'$TabName' is a built-in Revit tab: the Revit API cannot add panels to it. Use 'Add-Ins', 'Analyze' or a custom tab name." }
 if (-not $VendorId) { $VendorId = (($Vendor -replace '[^A-Za-z0-9]','').ToUpperInvariant()); if ($VendorId.Length -gt 4) { $VendorId = $VendorId.Substring(0,4) } }
 if ($VendorId -notmatch '^[A-Za-z0-9]{1,16}$')               { throw "VendorId '$VendorId' must be alphanumeric" }
 if ($Version  -notmatch '^\d+\.\d+\.\d+(\.\d+)?$')           { throw "Version '$Version' must look like 1.0.0" }
@@ -136,6 +146,8 @@ $tokens = @{
     ASSEMBLY           = $AssemblyName
     NAMESPACE          = $RootNamespace
     VENDOR             = $Vendor
+    TABNAME            = $TabName
+    TABNAME_XML        = (Xml $TabName)
     VENDORID           = $VendorId
     VENDOR_DESCRIPTION = (Xml $vendorDescription)
     VERSION            = $Version
@@ -182,7 +194,7 @@ function Get-Tfm([int]$year) {
 
 # ---------------------------------------------------------------- 1. root files
 Write-Host "== Creating $dest ==" -ForegroundColor Cyan
-Write-Host "  UI: $UiType   Theme: $Theme   Vendor: $Vendor ($VendorId)"
+Write-Host "  UI: $UiType   Theme: $Theme   Vendor: $Vendor ($VendorId)   Ribbon tab: $TabName"
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 From-Template 'Directory.Build.props.tmpl'   (Join-Path $dest 'Directory.Build.props')
 From-Template 'Directory.Build.targets.tmpl' (Join-Path $dest 'Directory.Build.targets')
@@ -195,6 +207,7 @@ From-Template 'shproj.tmpl'             (Join-Path $sh "$prefix.SharedProject.sh
 From-Template 'addin.tmpl'              (Join-Path $sh "app\$ProductName.addin")
 From-Template 'MultiMethod.cs.tmpl'     (Join-Path $sh 'Revit\MultiMethod.cs')
 From-Template 'CommandBase.cs.tmpl'     (Join-Path $sh 'app\CommandBase.cs')
+From-Template 'RibbonBuilder.cs.tmpl'   (Join-Path $sh 'app\RibbonBuilder.cs')   # reuses an existing ribbon tab / panel
 From-Template 'Logger.cs.tmpl'          (Join-Path $sh 'Core\Logger.cs')
 From-Template 'RevitTx.cs.tmpl'         (Join-Path $sh 'Core\RevitTx.cs')
 From-Template 'SvgRenderer.cs.tmpl'     (Join-Path $sh 'Core\SvgRenderer.cs')    # ribbon icons are SVG designs, drawn at startup
@@ -248,19 +261,19 @@ if ($hasUi) {
 }
 if ($UiType -eq 'Dockable') {
     $buttons = @"
-                    AddButton(panel, new PushButtonData(
-                        "ShowPanelCommand", "Show\nPanel", AssemblyPath, typeof(ShowPanelCommand).FullName)
-                    {
-                        ToolTip = "Show or hide the " + ProductName + " panel"
-                    }, "main");
+                AddButton(panel, new PushButtonData(
+                    "ShowPanelCommand", "Show\nPanel", AssemblyPath, typeof(ShowPanelCommand).FullName)
+                {
+                    ToolTip = "Show or hide the " + ProductName + " panel"
+                }, "main");
 "@
 } else {
     $buttons = @"
-                    AddButton(panel, new PushButtonData(
-                        "HelloCommand", "Hello", AssemblyPath, typeof(HelloCommand).FullName)
-                    {
-                        ToolTip = "Show " + ProductName + " information for Revit " + MultiMethod.RevitYear
-                    }, "main");
+                AddButton(panel, new PushButtonData(
+                    "HelloCommand", "Hello", AssemblyPath, typeof(HelloCommand).FullName)
+                {
+                    ToolTip = "Show " + ProductName + " information for Revit " + MultiMethod.RevitYear
+                }, "main");
 "@
 }
 # UI add-ins expose ONE command that opens the whole UI (the "Open log" button lives inside the UI).
@@ -269,11 +282,11 @@ $openLogButton = ''
 if ($UiType -eq 'None') {
     From-Template 'OpenLogCommand.cs.tmpl' (Join-Path $sh 'app\OpenLogCommand.cs')
     $openLogButton = @"
-                    AddButton(panel, new PushButtonData(
-                        "OpenLogCommand", "Open\nLog", AssemblyPath, typeof(OpenLogCommand).FullName)
-                    {
-                        ToolTip = "Open the folder with the " + ProductName + " log files"
-                    }, "open-log");
+                AddButton(panel, new PushButtonData(
+                    "OpenLogCommand", "Open\nLog", AssemblyPath, typeof(OpenLogCommand).FullName)
+                {
+                    ToolTip = "Open the folder with the " + ProductName + " log files"
+                }, "open-log");
 "@
 }
 From-Template 'ExtApp.cs.tmpl' (Join-Path $sh 'app\ExtApp.cs') @{ EXTRA_MEMBERS = $extraMembers; PANE_REGISTRATION = $paneReg; BUTTONS = $buttons; OPENLOG_BUTTON = $openLogButton }

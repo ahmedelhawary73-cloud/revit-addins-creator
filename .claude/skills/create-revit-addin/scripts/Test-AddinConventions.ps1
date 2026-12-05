@@ -15,6 +15,8 @@
   7. Ribbon buttons get their icons from SVG designs (Resources\Icons\<name>.svg, drawn by SvgIcon): every
      'new PushButtonData(' in app\ExtApp.cs goes through AddButton(panel, data, "<name>") and the SVG exists; no PNG/JPG/BMP
      files in Resources (only the .ico logo of the bundle / installer, which is itself drawn from main.svg).
+  8. Ribbon tabs and panels are created only through app\RibbonBuilder.cs, which reuses existing ones (add-ins made before
+     RibbonBuilder existed may still do it in app\ExtApp.cs).
 
 .PARAMETER SolutionRoot  Add-in solution folder.
 #>
@@ -55,6 +57,19 @@ foreach ($f in $files) {
         if ($t -match 'catch\s*(\(\s*[\w.]*Exception(\s+\w+)?\s*\))?\s*\{\s*\}' -and ($okCatch -notcontains $rel)) { Add-V 'R5-no-silent-catch-log-the-error' $rel ($i+1) $t }
         $m = [regex]::Match($t, '\bclass\s+(\w+)\s*:\s*CommandBase\b')
         if ($m.Success) { $commands.Add($m.Groups[1].Value) }
+    }
+}
+
+# 8. ribbon tab / panel creation in one safe place
+$ribbonHome = if (Test-Path (Join-Path $shDir.FullName 'app\RibbonBuilder.cs')) { 'app\RibbonBuilder.cs' } else { 'app\ExtApp.cs' }
+foreach ($f in $files) {
+    $rel = $f.FullName.Substring($shBase.Length)
+    if ($rel -eq $ribbonHome) { continue }
+    $lines = [IO.File]::ReadAllLines($f.FullName)
+    for ($i = 0; $i -lt $lines.Length; $i++) {
+        $t = $lines[$i].Trim()
+        if ($t.StartsWith('//') -or $t.StartsWith('*')) { continue }
+        if ($t -match '\.(CreateRibbonTab|CreateRibbonPanel)\s*\(') { Add-V 'R8-ribbon-through-RibbonBuilder' $rel ($i+1) $t }
     }
 }
 

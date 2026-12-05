@@ -56,6 +56,13 @@ catch (Exception ex) { Logger.Error("Could not read parameter 'Comments'", ex); 
 
 ## Ribbon: several buttons, stacked buttons, separators, pulldown
 
+The tab or panel may already exist (another add-in, or `OnStartup` run twice). Get the panel only through `RibbonBuilder`, which reuses it:
+
+```csharp
+RibbonPanel panel = RibbonBuilder.GetOrCreatePanel(application, TabName, "Panel name");   // TabName "Add-Ins" = Revit's own tab
+// stacked / pulldown items: check RibbonBuilder.HasItem(panel, internalName) first, as AddButton does
+```
+
 ```csharp
 AddButton(panel, buttonA, "tool-a");               // generated helper: icon from Resources\Icons\tool-a.svg
 panel.AddSeparator();

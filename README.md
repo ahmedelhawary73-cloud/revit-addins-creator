@@ -2,7 +2,7 @@
 
 An AI-agent workspace (for [Claude Code](https://claude.com/claude-code), OpenAI Codex, Google Antigravity and similar agents) that creates **multi-version Revit add-ins - Revit 2019 to 2027 - from one source tree**, with an MSI installer.
 
-Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact e-mail, UI type, light/dark theme, Revit versions, installer), scaffolds the solution into `OutPut\<Add-in name>\`, builds every Revit year and reports the result.
+Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact e-mail, ribbon tab, UI type, light/dark theme, Revit versions, installer), scaffolds the solution into `OutPut\<Add-in name>\`, builds every Revit year and reports the result.
 
 ## What every generated add-in contains
 
@@ -11,6 +11,7 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 - **One command opens the whole UI** - every feature is a button inside it, so testing in Revit means running a single command.
 - **One Ctrl+Z per command** - all model changes go through `RevitTx` (`Transaction` / `TransactionGroup.Assimilate`).
 - **UI of your choice** - normal modal WPF window, modeless window, dockable panel, or no UI.
+- **Your ribbon tab** - the Add-Ins tab by default, or another tab you name; an existing tab or panel is reused instead of causing an error.
 - **SVG ribbon icons** - buttons are designed as `.svg` files and drawn at startup (no PNG button images); the installer logo `.ico` is drawn from the same SVG.
 - **Light / dark theme** (follows Revit 2024+ / Windows, or fixed).
 - **One MSI installer** (built with WiX v5 through `dotnet build` - no Visual Studio needed) in `<Name> INSTALLER\Final Installers\`. Its first screen asks **Current user only** (no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users** (admin, `%ProgramData%\Autodesk\ApplicationPlugins`), and it removes previous versions.

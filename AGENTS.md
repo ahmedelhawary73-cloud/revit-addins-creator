@@ -34,23 +34,24 @@ Never invent personal or company details and never silently pick defaults for th
 **Free text:**
 1. **Add-in name**
 2. **What the add-in should do** (needed to implement it)
-3. **Vendor / company / author name** - used for the ribbon tab, installer manufacturer, log folder
+3. **Vendor / company / author name** - used for installer manufacturer, log folder
 4. **VendorId** - Autodesk VendorId, ≤ 4 letters (suggest the first 4 letters of the vendor name and let them change it)
 5. **Contact e-mail** (shown in PackageContents and the installer; the user may decline)
 6. **Website** (optional)
 7. **Version** (suggest `1.0.0`)
+8. **Ribbon tab** - Revit's **Add-Ins** tab (the default, offer it first) or another tab: the user types its name (`Analyze`, a new tab of their own, or the exact name of a tab another add-in already has)
 
 **Choices:**
-8. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
-9. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
-10. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
-11. **Installer (MSI)**: yes (one file; its first screen asks All users with admin or Current user without admin) / no
+9. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
+10. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
+11. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
+12. **Installer (MSI)**: yes (one file; its first screen asks All users with admin or Current user without admin) / no
 
 Do not ask about logging or undo - those are always built in (below). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated, then continue with the UI preview below - do not scaffold or write code yet.
 
 ## PREVIEW the UI and get approval BEFORE implementing (mandatory)
 
-Once you understand the add-in and have all the answers, **show the user the UI as an image or interactive mock-up and wait for approval before you scaffold or write any feature code.** This applies to a new add-in and to any later request that adds or changes a window, panel or dialog (for an add-in without UI, preview the ribbon: tab, panel, buttons, tooltips).
+Once you understand the add-in and have all the answers, **show the user the UI as an image or interactive mock-up and wait for approval before you scaffold or write any feature code.** This applies to a new add-in and to any later request that adds or changes a window, panel or dialog (for an add-in without UI, preview the ribbon: tab, panel, buttons, tooltips). Any ribbon mock-up shows the chosen tab name.
 
 1. **Make the preview** - an interactive mock-up of the real window with the real labels, controls, default values, buttons and messages, in the chosen UI type (modal / modeless window or dockable panel width) and theme (light, and dark when the add-in supports it). Make it interactive where that explains the behaviour (a slider or field that redraws a drawing, buttons that change the status text). Use the best option your tool offers:
    - **Inline widgets / artifacts / canvas** (Claude Code's `visualize` tools, ChatGPT canvas ...): show the mock-up inline.
@@ -72,8 +73,9 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 - **Themes** (when a UI exists): `UI\Themes\Light.xaml`, `Dark.xaml`, `Styles.xaml`, `ThemeManager.Apply(this)` in every window/panel constructor, brushes via `{DynamicResource Theme.*}`.
 - **One installer.** Every add-in gets ONE MSI, `OutPut\<Name>\<Name> INSTALLER\Final Installers\<Name> <Version>.msi`. Its first screen asks **Current user only** (preselected, no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users of this PC** (administrator needed, `%ProgramData%\Autodesk\ApplicationPlugins`). It removes previous versions of the same choice (program files, and log files unless unticked) and stops if a copy exists under the other choice. Never install an MSI, or open its setup window on the user's desktop, unless they ask.
 - **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL (unique assembly name per build) that the user can load and reload in a running Revit.
+- **Ribbon tab: ask, and never crash on an existing one.** The panel goes to the tab the user chose (`-TabName`, default `Add-Ins`). Assume the tab - and the panel - **may already exist** (another add-in made it, or `OnStartup` ran twice): the existing one is reused and the buttons are added to it. All of this is in the generated `app\RibbonBuilder.cs`; never call `CreateRibbonTab` / `CreateRibbonPanel` anywhere else (rule R8). If a custom tab cannot be created, the panel falls back to the Add-Ins tab. The Revit API cannot add panels to the other built-in tabs (Architecture, Structure, Modify, Manage ...): say so and ask for another name. Tab names are matched exactly, so ask for the existing tab's exact spelling and capitals.
 - **Ribbon icons are SVG designs, not image files.** Every push button gets its icon from `Resources\Icons\<name>.svg` through the generated `AddButton(panel, data, "<name>")` / `SvgIcon.Apply` (the SVG is drawn to a bitmap at startup, because Revit's API only takes an `ImageSource`). Never add PNG/ICO/BMP button images. The bundle/installer logo `.ico` is drawn from `main.svg` by `New-IconFromSvg.ps1`. Design rules and the supported SVG subset: `.claude\skills\add-revit-feature\reference\ribbon-icons.md`. Show the icon design in the UI preview (ribbon mock-up).
-- `Test-AddinConventions.ps1` enforces these rules (R1-R7) and runs inside `Build-AllVersions.ps1`.
+- `Test-AddinConventions.ps1` enforces these rules (R1-R8) and runs inside `Build-AllVersions.ps1`.
 
 ## Non-negotiable rules
 
@@ -98,7 +100,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 
 # new add-in (scaffold + conventions check + build everything, no deploy)
 .\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "My Addin" -Vendor "My Company" -VendorId MYCO `
-    -ContactEmail "support@example.com" -Website "https://example.com" -UiType Dockable -Theme Auto -Build
+    -ContactEmail "support@example.com" -Website "https://example.com" -UiType Dockable -Theme Auto -TabName "Add-Ins" -Build
 
 # after adding/removing files in <Prefix>.SharedProject
 .\.claude\skills\create-revit-addin\scripts\Sync-SharedProject.ps1 -SolutionRoot "OutPut\My Addin"
@@ -122,7 +124,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 
 After finishing a new add-in or a feature, **offer the Add-In Manager DLL** so the user can try it right away, and give the printed DLL path plus the load steps from the `test-revit-addin` skill. Tell the user which single command to run (the one that opens the whole UI). Never claim "it works in Revit" before the user has run it.
 
-`-UiType`: `None | Window | Modeless | Dockable`. `-Theme`: `Auto | Light | Dark`. `-Years` limits the Revit years (default: all years found in `Revit Api References`).
+`-TabName`: `Add-Ins` (default), `Analyze` or a custom tab name. `-UiType`: `None | Window | Modeless | Dockable`. `-Theme`: `Auto | Light | Dark`. `-Years` limits the Revit years (default: all years found in `Revit Api References`).
 
 ## Environment
 

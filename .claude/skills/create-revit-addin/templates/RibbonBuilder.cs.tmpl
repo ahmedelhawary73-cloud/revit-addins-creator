@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.UI;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// The only place that creates ribbon tabs and panels. Safe when they already exist: another add-in may have made
+    /// the tab (or this one, when OnStartup runs twice), so the existing tab / panel is reused instead of failing.
+    /// Tab name "Add-Ins" (default) or "Analyze" = Revit's own tab; any other name = a custom tab.
+    /// </summary>
+    internal static class RibbonBuilder
+    {
+        public static RibbonPanel GetOrCreatePanel(UIControlledApplication application, string tabName, string panelName)
+        {
+            Tab builtIn;
+            if (TryGetBuiltInTab(tabName, out builtIn))
+            {
+                return GetOrCreateOnBuiltInTab(application, builtIn, panelName);
+            }
+
+            if (EnsureCustomTab(application, tabName))
+            {
+                try
+                {
+                    return Find(application.GetRibbonPanels(tabName), panelName)
+                           ?? application.CreateRibbonPanel(tabName, panelName);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("Could not add panel '" + panelName + "' to ribbon tab '" + tabName + "'", ex);
+                }
+            }
+
+            Logger.Warn("Ribbon tab '" + tabName + "' is not usable - the panel goes to the Add-Ins tab");
+            return GetOrCreateOnBuiltInTab(application, Tab.AddIns, panelName);
+        }
+
+        /// <summary>True when the panel already has an item with this internal name (adding it again would throw).</summary>
+        public static bool HasItem(RibbonPanel panel, string itemName)
+        {
+            return panel.GetItems().Any(item => item.Name == itemName);
+        }
+
+        private static bool TryGetBuiltInTab(string tabName, out Tab tab)
+        {
+            string key = (tabName ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty).ToLowerInvariant();
+            tab = key == "analyze" ? Tab.Analyze : Tab.AddIns;
+            return key.Length == 0 || key == "addins" || key == "analyze";
+        }
+
+        private static bool EnsureCustomTab(UIControlledApplication application, string tabName)
+        {
+            try
+            {
+                application.CreateRibbonTab(tabName);
+                Logger.Info("Ribbon tab '" + tabName + "' created");
+                return true;
+            }
+            catch (Exception createError)
+            {
+                // The usual reason is "already exists" (made by another add-in): then the tab can be listed and used.
+                try
+                {
+                    application.GetRibbonPanels(tabName);
+                    Logger.Info("Ribbon tab '" + tabName + "' already exists - adding to it");
+                    return true;
+                }
+                catch (Exception)
+                {
+                    Logger.Warn("Ribbon tab '" + tabName + "' could not be created: " + createError.Message);
+                    return false;
+                }
+            }
+        }
+
+        private static RibbonPanel GetOrCreateOnBuiltInTab(UIControlledApplication application, Tab tab, string panelName)
+        {
+            return Find(application.GetRibbonPanels(tab), panelName) ?? application.CreateRibbonPanel(tab, panelName);
+        }
+
+        private static RibbonPanel Find(IEnumerable<RibbonPanel> panels, string panelName)
+        {
+            RibbonPanel existing = panels.FirstOrDefault(p => p.Name == panelName);
+            if (existing != null) Logger.Info("Ribbon panel '" + panelName + "' already exists - using it");
+            return existing;
+        }
+    }
+}
