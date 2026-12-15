@@ -72,7 +72,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 - **`CommandBase`.** Every `IExternalCommand` derives from it (logging, error message with log path, `Result.Cancelled` handling).
 - **Themes** (when a UI exists): `UI\Themes\Light.xaml`, `Dark.xaml`, `Styles.xaml`, `ThemeManager.Apply(this)` in every window/panel constructor, brushes via `{DynamicResource Theme.*}`.
 - **One installer.** Every add-in gets ONE MSI, `OutPut\<Name>\<Name> INSTALLER\Final Installers\<Name> <Version>.msi`. Its first screen asks **Current user only** (preselected, no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users of this PC** (administrator needed, `%ProgramData%\Autodesk\ApplicationPlugins`). It removes previous versions of the same choice (program files, and log files unless unticked) and stops if a copy exists under the other choice. Never install an MSI, or open its setup window on the user's desktop, unless they ask.
-- **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL (unique assembly name per build) that the user can load and reload in a running Revit.
+- **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL that the user can load and reload in a running Revit. **Every build replaces the same file** (`AddInManager\<year>\<Assembly>.dll`; only the assembly name inside it changes), so the user loads one path once and never gets a new path per build.
 - **Ribbon tab: ask, and never crash on an existing one.** The panel goes to the tab the user chose (`-TabName`, default `Add-Ins`). Assume the tab - and the panel - **may already exist** (another add-in made it, or `OnStartup` ran twice): the existing one is reused and the buttons are added to it. All of this is in the generated `app\RibbonBuilder.cs`; never call `CreateRibbonTab` / `CreateRibbonPanel` anywhere else (rule R8). If a custom tab cannot be created, the panel falls back to the Add-Ins tab. The Revit API cannot add panels to the other built-in tabs (Architecture, Structure, Modify, Manage ...): say so and ask for another name. Tab names are matched exactly, so ask for the existing tab's exact spelling and capitals.
 - **Ribbon icons are SVG designs, not image files.** Every push button gets its icon from `Resources\Icons\<name>.svg` through the generated `AddButton(panel, data, "<name>")` / `SvgIcon.Apply` (the SVG is drawn to a bitmap at startup, because Revit's API only takes an `ImageSource`). Never add PNG/ICO/BMP button images. The bundle/installer logo `.ico` is drawn from `main.svg` by `New-IconFromSvg.ps1`. Design rules and the supported SVG subset: `.claude\skills\add-revit-feature\reference\ribbon-icons.md`. Show the icon design in the UI preview (ribbon mock-up).
 - `Test-AddinConventions.ps1` enforces these rules (R1-R8) and runs inside `Build-AllVersions.ps1`.
@@ -109,7 +109,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 # verify all years (also runs the convention check)
 .\.claude\skills\create-revit-addin\scripts\Build-AllVersions.ps1 -SolutionRoot "OutPut\My Addin"
 
-# DLL for Revit's Add-In Manager (load + run commands in a running Revit, reload after every change)
+# DLL for Revit's Add-In Manager - same path on every build (load it once, then just run again after every change)
 .\.claude\skills\test-revit-addin\scripts\Build-ForAddInManager.ps1 -SolutionRoot "OutPut\My Addin"
 
 # render the real window (light + dark PNG) from a built DLL, to compare with the approved preview
@@ -123,7 +123,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 .\tools\Sync-AgentSkills.ps1
 ```
 
-After finishing a new add-in or a feature, **offer the Add-In Manager DLL** so the user can try it right away, and give the printed DLL path plus the load steps from the `test-revit-addin` skill. Tell the user which single command to run (the one that opens the whole UI). Never claim "it works in Revit" before the user has run it.
+After finishing a new add-in or a feature, **offer the Add-In Manager DLL** so the user can try it right away, and give the printed DLL path plus the load steps from the `test-revit-addin` skill (the path stays the same for every later build - say so, and do not create copies under other names). Tell the user which single command to run (the one that opens the whole UI). Never claim "it works in Revit" before the user has run it.
 
 `-TabName`: `Add-Ins` (default), `Analyze` or a custom tab name. `-UiType`: `None | Window | Modeless | Dockable`. `-Theme`: `Auto | Light | Dark`. `-Years` limits the Revit years (default: all years found in `Revit Api References`).
 

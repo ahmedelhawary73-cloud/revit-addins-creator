@@ -17,7 +17,7 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 - **One MSI installer** (built with WiX v5 through `dotnet build` - no Visual Studio needed) in `<Name> INSTALLER\Final Installers\`. Its first screen asks **Current user only** (no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users** (admin, `%ProgramData%\Autodesk\ApplicationPlugins`), and it removes previous versions.
 - A **UI preview and approval step** before any code is written: the agent shows an interactive mock-up of the window, waits for your approval, and after the build renders the real window (light and dark) so you can compare.
 - A **convention checker** that fails the build when the rules above are broken.
-- A **test DLL for Revit's Add-In Manager**: load it into a running Revit, run the commands, change the code, build again and reload - no installer and no restart (`test-revit-addin` skill).
+- A **test DLL for Revit's Add-In Manager**: load it into a running Revit, run the commands, change the code, build again and run again - every build replaces the same DLL path, no installer and no restart (`test-revit-addin` skill).
 
 ## Requirements
 

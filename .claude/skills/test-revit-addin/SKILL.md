@@ -14,10 +14,11 @@ Add-In Manager (Autodesk's SDK tool or an open-source equivalent) loads a copy o
 # a specific year:  -Years 2024      several: -Years 2023,2024
 ```
 
-- Output: `OutPut\<Add-in name>\AddInManager\<year>\<Assembly>_dev<timestamp>.dll` (+ `.pdb` and any dependency DLLs). The script prints the full path per Revit year.
+- Output: `OutPut\<Add-in name>\AddInManager\<year>\<Assembly>.dll` (+ any dependency DLLs; the PDB is embedded). **Every build replaces this same file** - never hand the user a new path per build. The script prints the full path per Revit year.
 - **Default years** = the Revit versions installed on this machine that the add-in supports (falls back to all years if none is found).
 - Debug build with PDB (so a debugger attached to `Revit.exe` can hit breakpoints), no deployment: nothing is copied into `%APPDATA%\Autodesk` and the normal `bin\` outputs, the `.addin` and the installer are untouched.
-- Every run produces a **new assembly name** (`..._dev<timestamp>`). That is deliberate: reloading a second copy with the *same* assembly name makes WPF load XAML / theme resources from the first copy, so edited windows would keep their old layout. Namespace, class and command names do not change. Older dev DLLs are cleaned up (`-Keep 3`); files Revit still holds are skipped.
+- The **file name never changes**, only the assembly name *inside* it (`<Assembly>_dev<timestamp>`). That is deliberate: a second copy with the *same* assembly name would make WPF load XAML / theme resources from the first copy, so edited windows would keep their old layout. Namespace, class and command names do not change. If Revit holds the file, the script renames it aside (`*.old_*`, removed on a later run) and writes the new one at the same path.
+- Always build the test DLL with this script; do not copy or rename it to another folder or name for the user.
 
 ## Render the real window (no Revit needed)
 
@@ -30,9 +31,9 @@ Saves `<name>-Light.png` and `<name>-Dark.png` (default folder `%TEMP%\xaml-rend
 
 1. Start Revit of that year and open a project (some commands need an active document or a sheet).
 2. **Add-Ins tab → External Tools → Add-In Manager** (Manual mode).
-3. **Load** → pick the printed `..._dev<timestamp>.dll`. The list shows every command (`ShowWindowCommand`, `ApplyCommand`, …).
+3. **Load** (once) → pick the printed `<Assembly>.dll`. The list shows every command (`ShowWindowCommand`, `ApplyCommand`, …).
 4. Select the command → **Run**. A UI add-in has **one** command (`ShowWindowCommand`, `ShowPanelCommand` or `HelloCommand`) that opens the whole UI; everything else is a button inside that window. Logs go to `%LOCALAPPDATA%\<Vendor>\<Product>\Logs` (the *Open log* button in the window opens that folder).
-5. After a code change: run the script again and **load the new DLL**. The previously loaded one stays in memory until Revit restarts (that is how .NET works).
+5. After a code change: run the script again, then **Run** the command again - same path, nothing new to pick. If the old behaviour still shows (some Add-In Manager forks read the file only on Load), press **Load** on the same file. Older copies stay in memory until Revit restarts (that is how .NET works).
 
 Debugging: Visual Studio → *Debug → Attach to Process → Revit.exe*, then run the command.
 
@@ -46,7 +47,7 @@ Debugging: Visual Studio → *Debug → Attach to Process → Revit.exe*, then r
 | **Dockable panel** | Cannot be registered after Revit has started. `ShowPanelCommand` therefore opens the same panel in a normal window (`PanelHostWindow`) when the pane is not registered. The real docking behaviour must be tested with the installed add-in (restart Revit). |
 | `.addin` manifest, ribbon tab/buttons, installer | Not part of this flow - test them with the MSI (`build-revit-installer`). |
 
-Add-In Manager behaviour differs between its versions and forks; this flow has been verified only up to the DLL (builds, unique names, WPF resource isolation checked outside Revit). Say so when reporting, and never claim the add-in "works in Revit" until the user has run it.
+Add-In Manager behaviour differs between its versions and forks; this flow has been verified only up to the DLL (builds, fixed path, new assembly name per build, replacing a file that a process holds - all outside Revit). Say so when reporting, and never claim the add-in "works in Revit" until the user has run it.
 
 ## Rules for add-in code (so it stays testable this way)
 
