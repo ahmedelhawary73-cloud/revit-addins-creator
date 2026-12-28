@@ -18,6 +18,15 @@ AddButton(panel, new PushButtonData("MyCommand", "My\nTool", AssemblyPath, typeo
 
 Stacked buttons / pulldown items: call `SvgIcon.Apply(data, "name")` on each `PushButtonData` before adding it.
 
+## The same icon on every window
+
+```csharp
+// in the window constructor, after ThemeManager.Apply(this)
+SvgIcon.Apply(this, "my-tool");      // the icon of the ribbon button that opens this window
+```
+
+Title bar and Alt+Tab then match the ribbon (rule **R9**). WPF scales the 32 px drawing down for the title bar, so keep the design readable at 16 px. A docked Revit pane and a `TaskDialog` cannot have an icon.
+
 ## How to design the SVG
 
 - `viewBox="0 0 32 32"`, flat shapes, 2 px strokes, one or two colours. The icon is drawn at **32 px (large)** and **16 px (small)**: keep details ≥ 1.5 px.

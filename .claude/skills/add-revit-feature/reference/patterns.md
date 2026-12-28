@@ -131,6 +131,15 @@ Reference r = uiDoc.Selection.PickObject(Autodesk.Revit.UI.Selection.ObjectType.
 
 `TaskDialog.Show("Title", "text")` for Revit-styled dialogs; WPF `MessageBox` only from your own windows. For errors prefer throwing - `CommandBase` logs it and shows the message with the log path.
 
-## Embedded third-party DLLs
+## One DLL: extra files and third-party libraries
 
-Put the DLL in `Embedded resource\`, run `Sync-SharedProject.ps1` (becomes `EmbeddedResource`), and resolve it in `AppDomain.AssemblyResolve` registered in `ExtApp.OnStartup`.
+```csharp
+// a file in <Prefix>.SharedProject\Embedded resource\Data\defaults.json (run Sync-SharedProject.ps1 after adding it)
+string json = EmbeddedFiles.ReadText("Data/defaults.json");
+string familyPath = EmbeddedFiles.Extract("Families/Tag.rfa");   // Revit API calls that need a path
+```
+
+- **NuGet package:** only add the `PackageReference` to every version csproj. `Directory.Build.targets` embeds its DLLs and `EmbeddedAssemblies` loads them - no code needed.
+- **A DLL that is not a package:** reference it with `<Private>True</Private>` (in every version csproj) and it is embedded the same way.
+- **Native (C++) DLL:** the build warns and copies it. Put it in `Embedded resource\`, `Extract` it and load it before first use.
+- Never look for files next to `Assembly.Location`.

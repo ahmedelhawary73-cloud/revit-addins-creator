@@ -43,6 +43,9 @@ $asm = [Reflection.Assembly]::LoadFrom($Dll)
 try { $types = $asm.GetTypes() }
 catch [Reflection.ReflectionTypeLoadException] { $types = $_.Exception.Types | Where-Object { $_ } }
 $tm = $types | Where-Object { $_.Name -eq 'ThemeManager' } | Select-Object -First 1
+# third-party DLLs are embedded in the add-in DLL: let it load them (XAML may use their controls)
+$emb = $types | Where-Object { $_.Name -eq 'EmbeddedAssemblies' } | Select-Object -First 1
+if ($emb) { $emb.GetMethod('Register').Invoke($null, $null) }
 $modeT = $types | Where-Object { $_.Name -eq 'ThemeMode' } | Select-Object -First 1
 
 $text = [IO.File]::ReadAllText($Xaml)

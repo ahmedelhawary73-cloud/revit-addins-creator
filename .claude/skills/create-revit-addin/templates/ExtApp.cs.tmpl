@@ -17,6 +17,11 @@ namespace __NAMESPACE__
         public const string TabName = "__TABNAME__";   // "Add-Ins" = Revit's own tab; an existing tab is reused
         private static bool _exceptionLoggingRegistered;
 __EXTRA_MEMBERS__
+        static ExtApp()
+        {
+            EmbeddedAssemblies.Register();   // third-party DLLs are inside this DLL
+        }
+
         public static string AssemblyPath
         {
             get { return Assembly.GetExecutingAssembly().Location; }

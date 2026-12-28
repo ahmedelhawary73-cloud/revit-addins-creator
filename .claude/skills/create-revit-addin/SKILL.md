@@ -10,6 +10,8 @@ Paths are relative to the repository root.
 
 ## Step 0 - references present?
 
+First run `.\tools\Test-Prerequisites.ps1`, before any intake question; if something is missing, ask the user to allow the install (AGENTS.md, "CHECK the prerequisites first").
+
 `Revit Api References\<NN>\RevitAPI.dll` and `RevitAPIUI.dll` must exist for the years to support. If the folder is empty or missing: run `.\.claude\skills\create-revit-addin\scripts\Get-RevitReferences.ps1` (copies from `C:\Program Files\Autodesk\Revit 20xx`); if no Revit is installed, ask the user for the DLLs. Years without DLLs are simply not generated.
 
 ## Step 1 - intake (ASK, never assume)
@@ -23,24 +25,24 @@ Free text, one chat message:
 | 1 | Add-in name | `-ProductName` (output folder `OutPut\<name>`) |
 | 2 | What should it do? | features to implement afterwards |
 | 3 | Vendor / company / author name | `-Vendor` (manufacturer, log folder) |
-| 4 | VendorId (≤ 4 letters; suggest first letters of the vendor) | `-VendorId` |
-| 5 | Contact e-mail (may decline) | `-ContactEmail` |
-| 6 | Website (optional) | `-Website` |
-| 7 | Version (suggest 1.0.0) | `-Version` |
-| 8 | Ribbon tab: **Add-Ins** (default, offer it first) or another tab name (`Analyze`, a new tab, or the exact name of an existing add-in tab) | `-TabName` |
+| 4 | Contact e-mail (may decline) | `-ContactEmail` |
+| 5 | Website (optional) | `-Website` |
 
-Choices, one `AskUserQuestion` call (4 questions):
+Choices, asked after the free-text answers: 5 questions = two `AskUserQuestion` calls (ribbon tab, UI, theme and Revit versions first, then the installer):
 
 | # | Question | Options → parameter |
 |---|---|---|
-| 9 | UI | Normal modal WPF window → `-UiType Window` · Modeless window → `Modeless` · Dockable panel → `Dockable` · No UI → `None` |
-| 10 | Theme | Light + dark, follows Revit/Windows → `-Theme Auto` · Light only → `Light` · Dark only → `Dark` |
-| 11 | Revit versions | All available years (list them) → omit `-Years` · Custom range → `-Years 2023,2024,2025` |
-| 12 | MSI installer | Yes (one MSI that asks All users / Current user on its first screen) → default · No → `-SkipInstaller` |
+| 6 | Ribbon tab (choose Other to type a tab name) | Add-Ins tab, the default, listed first → `-TabName "Add-Ins"` · A tab named after the vendor → `-TabName "<vendor>"` · Analyze tab → `-TabName Analyze` · Other: the typed name (a new tab, or the exact spelling of an existing add-in tab) |
+| 7 | UI | Normal modal WPF window → `-UiType Window` · Modeless window → `Modeless` · Dockable panel → `Dockable` · No UI → `None` |
+| 8 | Theme | Light + dark, follows Revit/Windows → `-Theme Auto` · Light only → `Light` · Dark only → `Dark` |
+| 9 | Revit versions | All available years (list them) → omit `-Years` · Custom range → `-Years 2023,2024,2025` |
+| 10 | MSI installer | Yes (one MSI that asks All users / Current user on its first screen) → default · No → `-SkipInstaller` |
 
-Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short summary (name, vendor, ribbon tab, UI, theme, years, installer, output folder).
+Logging and one-Ctrl+Z undo are always generated - do not ask. **Never ask for a VendorId or a version number:** leave out `-VendorId` (guessed from the vendor name) and `-Version` (`1.0.0`) unless the user gave them; later updates raise the version (AGENTS.md, "VERSION"). Then show a short summary (name, vendor, VendorId, version, ribbon tab, UI, theme, years, installer, output folder).
 
 **Ribbon tab:** always assume the tab may already exist. The generated `app\RibbonBuilder.cs` reuses an existing tab / panel and adds to it, creates a missing custom tab, and falls back to the Add-Ins tab if that fails. The script refuses Revit's other built-in tabs (Architecture, Structure, Modify, Manage ...) because the API cannot add panels there - explain that and ask for another name.
+
+**Start the progress record now:** write `OutPut\<name>\PROGRESS.md` from `templates\PROGRESS.md.tmpl` with the intake answers (replace every `__TOKEN__`, set Stage to `Intake`, write "declined" or "none" for skipped optional answers), and keep it updated through every step below (AGENTS.md, "RECORD the progress").
 
 ## Step 1b - always suggest the UI and get approval (mandatory, before Step 2)
 
@@ -54,10 +56,10 @@ Logging and one-Ctrl+Z undo are always generated - do not ask. Then show a short
 ## Step 2 - scaffold + build (only after the UI preview is approved)
 
 ```powershell
-.\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "<name>" -Vendor "<vendor>" -VendorId <ID> `
+.\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "<name>" -Vendor "<vendor>" `
     -ContactEmail "<mail>" -Website "<url>" -TabName "<tab, default Add-Ins>" -UiType <None|Window|Modeless|Dockable> -Theme <Auto|Light|Dark> -Build
 ```
-Creates `OutPut\<name>\`, runs the convention check, builds Debug + Release for every year **without deploying to Revit**, then generates the installer project. Expect `Convention check passed`, `All N builds PASSED`, `DONE: <path>`. The script refuses to overwrite an existing folder.
+Creates `OutPut\<name>\`, runs the convention check, builds Debug + Release for every year **without deploying to Revit**, then generates the installer project. Expect `Convention check passed`, `All N builds PASSED`, `DONE: <path>`. The script refuses to overwrite an existing folder (one holding only `PROGRESS.md` is fine; that file is kept).
 
 ## Step 3 - implement the feature
 
@@ -72,12 +74,13 @@ Replace the sample `HelloCommand` / window / panel with what the user asked for,
 ```
 OutPut\<Name>\
 ├─ <Name>.sln                          solution folders "MV Folders" (version projects) + "MSI Installer"
+├─ PROGRESS.md                         progress record for the next agent (kept if it already exists)
 ├─ Directory.Build.props               names, version, vendor/e-mail/website, UI type, theme, RvtDllDir (relative path to Revit Api References)
 ├─ Directory.Build.targets             R20xx / _OR_GREATER / _OR_LESS symbols + Debug copy-to-bundle
 ├─ <Prefix>.SharedProject\
 │   ├─ app\      ExtApp, RibbonBuilder (reuses an existing tab / panel), CommandBase, ONE command (HelloCommand | ShowPanelCommand), <Name>.addin, PackageContents.xml
 │   │             (OpenLogCommand only for "No UI" add-ins; otherwise "Open log" is a button inside the UI)
-│   ├─ Core\     Logger, RevitTx (one Ctrl+Z), SvgRenderer + SvgIcon (ribbon icons from SVG), RevitActionHandler (Window/Modeless/Dockable)
+│   ├─ Core\     Logger, RevitTx (one Ctrl+Z), SvgRenderer + SvgIcon (ribbon AND window icons from SVG), EmbeddedAssemblies + EmbeddedFiles (one DLL), RevitActionHandler (Window/Modeless/Dockable)
 │   ├─ UI\       MainWindow | MainPanel + PaneProvider, Themes\ (Light, Dark, Styles, ThemeManager)
 │   ├─ Revit\    MultiMethod.cs          ← the ONLY file with #if R20xx
 │   └─ Resources\Icons\*.svg (ribbon icon designs) + <Name>-LOGO.ico (drawn from main.svg), Embedded resource\
@@ -103,6 +106,7 @@ OutPut\<Name>\
 - [ ] Ribbon tab is the one the user chose; tabs / panels are created only in `app\RibbonBuilder.cs`, which reuses existing ones (rule R8)
 - [ ] UI preview shown and **approved** before any code was written; the built window matches it (real window rendered with `Render-Xaml.ps1` and shown to the user)
 - [ ] Add-in lives in `OutPut\<ProductName>\`; repo files untouched
+- [ ] `PROGRESS.md` is up to date (state, decisions, approved UI, verified / not verified, next step)
 - [ ] Shared project: `.shproj` + `.projitems`, same GUID in `.shproj`, `.projitems`, `.sln`
 - [ ] One version project per selected year, zero `.cs`/`.xaml` inside
 - [ ] TFMs: 2019-2024 `net48`, 2025-2026 `net8.0-windows`, 2027 `net10.0-windows`
@@ -112,6 +116,8 @@ OutPut\<Name>\
 - [ ] Logger + Open log button (inside the UI) present; RevitTx used for every model change
 - [ ] UI add-in has exactly ONE command that opens the whole UI (convention R6) - tell the user to run that one command in Add-In Manager
 - [ ] Ribbon icons are SVG (`Resources\Icons\*.svg` through `AddButton`, rule R7); the placeholder `main.svg` is replaced by a real design that was shown in the UI preview; no PNG button images
+- [ ] Every window shows the ribbon button's icon (`SvgIcon.Apply(this, "<name>")`, rule R9)
+- [ ] One DLL: extra files are in `Embedded resource\` (read with `EmbeddedFiles`), third-party DLLs are embedded by the build (rule R10); the output folder holds no dependency DLL
 - [ ] Debug + Release succeed for every selected year
 - [ ] Installer project generated; the MSI built from Release outputs, verified by `Build-Installer.ps1` and present in `<Name> INSTALLER\Final Installers\` (if requested)
 - [ ] Not tested (say so): loading in Revit, Ctrl+Z in Revit, MSI install/upgrade/uninstall (both choices)
@@ -125,7 +131,7 @@ OutPut\<Name>\
 | `Sync-SharedProject.ps1 -SolutionRoot` | Regenerate `.projitems` |
 | `Build-AllVersions.ps1 -SolutionRoot` | Convention check + build all years, PASS/FAIL table. `-Configuration`, `-Years`, `-CheckSymbols`, `-Deploy`, `-SkipConventions` |
 | `Test-AddinConventions.ps1 -SolutionRoot` | Architecture rules linter |
-| `Set-AddinVersion.ps1 -SolutionRoot -Version` | Bump version (props + PackageContents) |
+| `Set-AddinVersion.ps1 -SolutionRoot -Version` | Raise the version (props + PackageContents); without `-Version` it takes the next number |
 | `New-IconFromSvg.ps1 -Svg -Ico` | Draw the logo `.ico` (16-256 px) from an SVG design |
 
-Prerequisites: .NET SDK 10.x and NuGet access (the MSI is built with WiX v5 through `dotnet build` - no Visual Studio needed). Details: `reference/solution-spec.md`.
+Prerequisites (checked by `.\tools\Test-Prerequisites.ps1`): .NET SDK 10.x and NuGet access (the MSI is built with WiX v5 through `dotnet build` - no Visual Studio needed). Details: `reference/solution-spec.md`.

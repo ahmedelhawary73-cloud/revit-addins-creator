@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using System.Reflection;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// Every extra file the add-in needs (data, templates, settings defaults, shared parameter file, ...) goes into the
+    /// shared project's "Embedded resource" folder and travels inside the DLL - never as a file next to it.
+    /// Names are the path inside that folder with forward slashes, e.g. "Data/defaults.json".
+    /// </summary>
+    public static class EmbeddedFiles
+    {
+        private const string Prefix = "Embedded/";
+
+        public static Stream Open(string name)
+        {
+            Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(Prefix + name.Replace('\\', '/'));
+            if (s == null) throw new FileNotFoundException("Embedded file not found: " + name);
+            return s;
+        }
+
+        public static string ReadText(string name)
+        {
+            using (var reader = new StreamReader(Open(name))) return reader.ReadToEnd();
+        }
+
+        /// <summary>
+        /// Writes the file to %LOCALAPPDATA%\&lt;Vendor&gt;\&lt;Product&gt;\Files and returns its path, for Revit API calls
+        /// that need one (LoadFamily, shared parameter file ...).
+        /// </summary>
+        public static string Extract(string name)
+        {
+            string root = Path.GetDirectoryName(Path.GetDirectoryName(Logger.LogFilePath));
+            string path = Path.Combine(root, "Files", name.Replace('/', '\\'));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using (Stream source = Open(name))
+            using (var bytes = new MemoryStream())
+            {
+                source.CopyTo(bytes);
+                byte[] content = bytes.ToArray();
+                try { File.WriteAllBytes(path, content); }
+                catch (IOException ex)
+                {
+                    if (!File.Exists(path)) throw;
+                    Logger.Warn("Using the existing copy of '" + name + "', it is in use: " + ex.Message);
+                }
+            }
+            return path;
+        }
+    }
+}

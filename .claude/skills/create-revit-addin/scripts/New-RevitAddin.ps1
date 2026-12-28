@@ -92,13 +92,15 @@ if (-not $RootNamespace) { $RootNamespace = $pascal }
 $prefix = "$pascal.Revit"
 
 $dest = Join-Path $OutputRoot $ProductName
-if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1) -and -not $Force) {
+# PROGRESS.md is the agents' record, written before scaffolding: it does not make the folder 'used' and is never overwritten
+if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Where-Object { $_.Name -ne 'PROGRESS.md' } | Select-Object -First 1) -and -not $Force) {
     throw "Target folder '$dest' already exists and is not empty. Pick another name or pass -Force."
 }
 if ($dest -like "$($RevitRefsDir)*") { throw 'Target folder must not be inside the Revit Api References folder.' }
 
 # ---------------------------------------------------------------- pre-flight
 Write-Host '== Pre-flight ==' -ForegroundColor Cyan
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET SDK was not found. Run .\tools\Test-Prerequisites.ps1 for the fix.' }
 $sdks = & dotnet --list-sdks
 if (-not ($sdks | Where-Object { $_ -match '^(1\d)\.' })) { throw "A .NET SDK >= 10 is required (needed for net10.0-windows). Installed:`n$sdks" }
 $sdks | ForEach-Object { Write-Host "  SDK $_" }
@@ -199,6 +201,7 @@ New-Item -ItemType Directory -Path $dest -Force | Out-Null
 From-Template 'Directory.Build.props.tmpl'   (Join-Path $dest 'Directory.Build.props')
 From-Template 'Directory.Build.targets.tmpl' (Join-Path $dest 'Directory.Build.targets')
 From-Template 'README.md.tmpl'               (Join-Path $dest 'README.md')
+if (-not (Test-Path (Join-Path $dest 'PROGRESS.md'))) { From-Template 'PROGRESS.md.tmpl' (Join-Path $dest 'PROGRESS.md') }
 From-Template 'gitignore.tmpl'               (Join-Path $dest '.gitignore')
 
 # ---------------------------------------------------------------- 2. shared project
@@ -212,6 +215,8 @@ From-Template 'Logger.cs.tmpl'          (Join-Path $sh 'Core\Logger.cs')
 From-Template 'RevitTx.cs.tmpl'         (Join-Path $sh 'Core\RevitTx.cs')
 From-Template 'SvgRenderer.cs.tmpl'     (Join-Path $sh 'Core\SvgRenderer.cs')    # ribbon icons are SVG designs, drawn at startup
 From-Template 'SvgIcon.cs.tmpl'         (Join-Path $sh 'Core\SvgIcon.cs')
+From-Template 'EmbeddedAssemblies.cs.tmpl' (Join-Path $sh 'Core\EmbeddedAssemblies.cs')   # the add-in ships as one DLL
+From-Template 'EmbeddedFiles.cs.tmpl'      (Join-Path $sh 'Core\EmbeddedFiles.cs')
 New-Item -ItemType Directory -Force -Path (Join-Path $sh 'Embedded resource'), (Join-Path $sh 'Resources') | Out-Null
 Write-File (Join-Path $sh 'Embedded resource\.gitkeep') ''
 

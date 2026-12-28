@@ -102,6 +102,29 @@ if (Test-Path $resDir) {
     }
 }
 
+# 9. every window carries the ribbon button's icon (add-ins generated with SvgIcon.Apply(Window, ...))
+$svgIcon = Join-Path $shDir.FullName 'Core\SvgIcon.cs'
+if ((Test-Path $svgIcon) -and [IO.File]::ReadAllText($svgIcon).Contains('System.Windows.Window window')) {
+    Get-ChildItem $shDir.FullName -Recurse -File -Filter *.cs | ForEach-Object {
+        $code = [IO.File]::ReadAllText($_.FullName)
+        $xamlPath = $_.FullName -replace '\.cs$', ''
+        $isWindow = $code -match '\bclass\s+\w+\s*:\s*(System\.Windows\.)?Window\b' -or
+            ($_.Name -like '*.xaml.cs' -and (Test-Path $xamlPath) -and [IO.File]::ReadAllText($xamlPath) -match '^\s*(<!--[\s\S]*?-->\s*)*<Window[\s>]')
+        if ($isWindow -and $code -notmatch 'SvgIcon\.Apply\s*\(\s*this\s*,') {
+            Add-V 'R9-window-icon' $_.FullName.Substring($shBase.Length) 0 'call SvgIcon.Apply(this, "<icon of the ribbon button that opens it>") in the constructor'
+        }
+    }
+}
+
+# 10. one DLL: nothing is shipped as a file next to it (add-ins generated with Core\EmbeddedAssemblies.cs)
+if (Test-Path (Join-Path $shDir.FullName 'Core\EmbeddedAssemblies.cs')) {
+    Get-ChildItem $SolutionRoot -Recurse -File -Include *.csproj, *.projitems | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\|INSTALLER' } | ForEach-Object {
+        if ([IO.File]::ReadAllText($_.FullName) -match 'CopyToOutputDirectory') {
+            Add-V 'R10-one-dll' $_.Name 0 'do not copy files next to the DLL - put them in "Embedded resource" and read them with EmbeddedFiles'
+        }
+    }
+}
+
 if ($violations.Count -gt 0) {
     Write-Host "Convention check FAILED ($($violations.Count)):" -ForegroundColor Red
     $violations | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }

@@ -10,7 +10,7 @@ Rule (AGENTS.md): always suggest the UI before implementing. After the intake an
 | Dockable panel | The panel at docked width (about 300-360 px), as it would sit beside the Revit canvas |
 | No UI | The ribbon: tab (the one the user chose, default Add-Ins; `-TabName` for the HTML mock-up), panel, button names, tooltips, which command each button runs |
 
-Ribbon buttons have an **SVG icon design** (`add-revit-feature\reference\ribbon-icons.md`): draw it in the preview too (inline `<svg>`, 32 x 32 viewBox, shown at 32 and 16 px) so the user approves the icon with the rest.
+Ribbon buttons have an **SVG icon design** (`add-revit-feature\reference\ribbon-icons.md`): draw it in the preview too (inline `<svg>`, 32 x 32 viewBox, shown at 32 and 16 px, and in the title bar of every window) so the user approves the icon with the rest.
 
 For add-ins WITH a UI the ribbon shows one button that opens the whole UI (every feature is a button inside the window / panel, including "Open log"); show that in the preview.
 | Several windows | One preview per window, in the order the user meets them |
@@ -19,7 +19,7 @@ Include: real labels and units (e.g. "paper mm"), default values, every button w
 
 ## 2a. Tools without inline widgets (Codex, OpenCode, ChatGPT chat, ...)
 
-Run `.\.claude\skills\create-revit-addin\scripts\New-UiPreview.ps1 -Name "<Name>" -UiType <Window|Modeless|Dockable|None> -Open`. It creates a self-contained HTML file `OutPut\_previews\<Name>-ui-preview.html` (git-ignored; window frame, light/dark toggle, styled controls, status line, ribbon mock-up for "No UI") and opens it in the browser. Edit the "EDIT HERE" parts into the real mock-up (same rules as below), tell the user the path, and wait for approval. The file is kept between runs so edits are not lost (`-Force` starts over). Do not create the add-in folder yet.
+Run `.\.claude\skills\create-revit-addin\scripts\New-UiPreview.ps1 -Name "<Name>" -UiType <Window|Modeless|Dockable|None> -Open`. It creates a self-contained HTML file `OutPut\_previews\<Name>-ui-preview.html` (git-ignored; window frame, light/dark toggle, styled controls, status line, ribbon mock-up for "No UI") and opens it in the browser. Edit the "EDIT HERE" parts into the real mock-up (same rules as below), tell the user the path, and wait for approval. The file is kept between runs so edits are not lost (`-Force` starts over). Do not scaffold yet (the only file allowed in `OutPut\<Name>\` is `PROGRESS.md`). Record the approved design there: labels, controls, defaults, buttons, and the preview file path. Another agent cannot see an inline mock-up from your chat.
 
 ## 2. How to build it (with inline widgets, e.g. Claude Code's `visualize` tools)
 

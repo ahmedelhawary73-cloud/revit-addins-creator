@@ -30,6 +30,8 @@
     <Deterministic>true</Deterministic>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- NuGet DLLs must be resolved at build time so EmbedDependencies (Directory.Build.targets) can put them in the DLL -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 
     <!-- Where the Debug post-build drops files (see CopyToBundle in Directory.Build.targets). -->
     <BundleDir Condition="'$(BundleDir)' == ''">$(APPDATA)\Autodesk\ApplicationPlugins\__PRODUCT__.bundle</BundleDir>

@@ -12,6 +12,11 @@ namespace __NAMESPACE__
     /// </summary>
     public abstract class CommandBase : IExternalCommand
     {
+        static CommandBase()
+        {
+            EmbeddedAssemblies.Register();   // third-party DLLs are inside this DLL
+        }
+
         protected virtual string CommandName
         {
             get { return GetType().Name; }

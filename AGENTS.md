@@ -27,27 +27,58 @@ A skill is a folder with a `SKILL.md`. **Before doing a kind of task below, read
 
 Do not hand-write what the scripts generate (solution, csproj files, `.projitems`, `.sln`, installer `.wixproj` / `Package.wxs`, `PackageContents.xml`).
 
+## CHECK the prerequisites first (mandatory)
+
+A new user's computer may not be ready. **Before the first intake question** (and before the first build of a session on an existing add-in) run:
+
+```powershell
+.\tools\Test-Prerequisites.ps1
+```
+
+- All OK: say so in one line and continue.
+- Something MISSING (or a WARNING that will stop this task): **ask the user to allow the install, once, before doing anything.** For each item say what it is, why it is needed, where it comes from, the exact command, and whether Windows will ask for administrator permission or licence terms must be accepted. **Never install or change a setting without a clear yes**, and install only what was approved. The user clicks the Windows administrator prompt themselves. Never offer to install Revit.
+- After installing, run the check again. A newly installed tool usually needs the terminal and the agent app restarted before it is found.
+- If PowerShell refuses to run the script (scripts disabled, or files blocked after a ZIP download), that is the first missing item: ask before running `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or `Get-ChildItem -Recurse | Unblock-File` in this repository only. Do not work around it (no `-ExecutionPolicy Bypass`); if Group Policy controls it, tell the user.
+- If the user says no, or your tool is not allowed to install (sandbox), give them the commands, say what will not work without them, and do not keep asking. Intake and UI preview can still go on.
+
 ## ASK before creating anything (mandatory intake)
 
-Never invent personal or company details and never silently pick defaults for them. Before scaffolding a new add-in, ask the user for everything below that they did not already state. Ask the free-text items in one chat message. For the choices use your tool's interactive question UI if it has one (max 4 questions at a time); otherwise list them in chat as numbered options and wait for the answer.
+Never invent personal or company details and never silently pick defaults for them. Before scaffolding a new add-in, ask the user for everything below that they did not already state. Ask the free-text items in one chat message. For the 5 choices use your tool's interactive question UI if it has one (max 4 questions at a time, so two rounds); otherwise list them in chat as numbered options and wait for the answer.
 
 **Free text:**
 1. **Add-in name**
 2. **What the add-in should do** (needed to implement it)
 3. **Vendor / company / author name** - used for installer manufacturer, log folder
-4. **VendorId** - Autodesk VendorId, ≤ 4 letters (suggest the first 4 letters of the vendor name and let them change it)
-5. **Contact e-mail** (shown in PackageContents and the installer; the user may decline)
-6. **Website** (optional)
-7. **Version** (suggest `1.0.0`)
-8. **Ribbon tab** - Revit's **Add-Ins** tab (the default, offer it first) or another tab: the user types its name (`Analyze`, a new tab of their own, or the exact name of a tab another add-in already has)
+4. **Contact e-mail** (shown in PackageContents and the installer; the user may decline)
+5. **Website** (optional)
 
-**Choices:**
-9. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
-10. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
-11. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
-12. **Installer (MSI)**: yes (one file; its first screen asks All users with admin or Current user without admin) / no
+**Choices** (ask after the free-text answers):
+6. **Ribbon tab** (its own question, like the theme): Revit's **Add-Ins** tab (the default, offer it first) / a tab named after the vendor / Revit's **Analyze** tab / another name, which the user types (a new tab of their own, or the exact spelling of a tab another add-in already has). With a question UI that has a free-text "Other", say "choose Other to type a tab name" instead of adding an option for it; without one, ask for the name as a follow-up.
+7. **UI**: normal modal WPF window / modeless WPF window / dockable panel / no UI (commands only)
+8. **Theme**: light + dark (follows Revit/Windows) / light only / dark only
+9. **Revit versions**: all available years (list the years that exist in `Revit Api References`) / a custom range
+10. **Installer (MSI)**: yes (one file; its first screen asks All users with admin or Current user without admin) / no
 
-Do not ask about logging or undo - those are always built in (below). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated, then continue with the UI preview below - do not scaffold or write code yet.
+Do not ask about logging or undo - those are always built in (below). **Do not ask for a VendorId or a version number either:** the VendorId is guessed from the vendor name (the scaffold script takes its first 4 letters / digits; pass `-VendorId` only if the user gives their own), and every new add-in starts at version `1.0.0` (see "VERSION"). If the user's request already answers some items, do not re-ask them. After the answers, show a one-screen summary of what will be generated (including the guessed VendorId and `1.0.0`, so the user can change them), then continue with the UI preview below - do not scaffold or write code yet.
+
+## VERSION: starts at 1.0.0, every update raises it
+
+A new add-in is `1.0.0`. Once the user has received a build (test DLL or MSI), **every request that changes the add-in raises the last number once** (1.0.0 → 1.0.1 → 1.0.2) - before building, not once per test build:
+
+```powershell
+.\.claude\skills\create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot "OutPut\My Addin"      # next number
+```
+
+Do not ask about it. If the user wants another number (for example `2.0.0`), use theirs (`-Version 2.0.0`). Tell the user the new version and record it in `PROGRESS.md`.
+
+## RECORD the progress of every add-in (mandatory)
+
+Another agent, or a new session, must be able to continue an add-in without this chat: keep `OutPut\<Name>\PROGRESS.md` (layout: `.claude\skills\create-revit-addin\templates\PROGRESS.md.tmpl`). Your tool's private memory does not replace it.
+
+- **Create it right after the intake** (create the folder for it; the scaffold script accepts a folder holding only this file and keeps it).
+- **Read it first** whenever you work on an existing add-in, and check it against the actual files. If the folder holds only `PROGRESS.md`, resume from it; do not repeat the intake or treat the name as taken. An add-in without one: create it from the template on your first visit, writing only what the files and the user tell you.
+- **Update it** after the intake, preview approval or rejection, scaffold, each feature or fix, builds, installer, and test results from the user - and **always before you end a turn**, including when you stop to wait for the user.
+- Record what was asked, decided (rejected ideas too), done, verified, not verified, and the next step. Keep "Current state" short and overwrite it; add one dated line to the log. No secrets.
 
 ## ALWAYS SUGGEST the UI first: preview and approval BEFORE any code (mandatory)
 
@@ -62,7 +93,7 @@ Once you understand the add-in and have all the answers, **show the user the UI 
 5. **Implement exactly what was approved**: same labels, controls and flow. If something has to differ, tell the user before building.
 6. **After the build, render the real window** with `.\.claude\skills\test-revit-addin\scripts\Render-Xaml.ps1` (light and dark PNGs from the built DLL and the XAML) and show the images to the user (send/attach them, or give the file paths if your tool cannot display files), so they can compare the result with the approved preview. Check the images yourself first.
 
-Order of work: intake → summary → **UI preview → approval** → scaffold → implement → build every year → render the real window → offer the Add-In Manager DLL.
+Order of work: prerequisites check → intake → summary → **UI preview → approval** → scaffold → implement → build every year → render the real window → offer the Add-In Manager DLL.
 
 ## Built into EVERY add-in (generated, do not skip)
 
@@ -75,7 +106,9 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 - **Add-In Manager friendly.** Commands are self-contained (never depend on `ExtApp.OnStartup` having run), `OnStartup` tolerates running twice, the logger writes its header lazily, and a dockable panel falls back to a normal window (`PanelHostWindow`) when the pane could not be registered. `Build-ForAddInManager.ps1` builds a DLL that the user can load and reload in a running Revit. **Every build replaces the same file** (`AddInManager\<year>\<Assembly>.dll`; only the assembly name inside it changes), so the user loads one path once and never gets a new path per build.
 - **Ribbon tab: ask, and never crash on an existing one.** The panel goes to the tab the user chose (`-TabName`, default `Add-Ins`). Assume the tab - and the panel - **may already exist** (another add-in made it, or `OnStartup` ran twice): the existing one is reused and the buttons are added to it. All of this is in the generated `app\RibbonBuilder.cs`; never call `CreateRibbonTab` / `CreateRibbonPanel` anywhere else (rule R8). If a custom tab cannot be created, the panel falls back to the Add-Ins tab. The Revit API cannot add panels to the other built-in tabs (Architecture, Structure, Modify, Manage ...): say so and ask for another name. Tab names are matched exactly, so ask for the existing tab's exact spelling and capitals.
 - **Ribbon icons are SVG designs, not image files.** Every push button gets its icon from `Resources\Icons\<name>.svg` through the generated `AddButton(panel, data, "<name>")` / `SvgIcon.Apply` (the SVG is drawn to a bitmap at startup, because Revit's API only takes an `ImageSource`). Never add PNG/ICO/BMP button images. The bundle/installer logo `.ico` is drawn from `main.svg` by `New-IconFromSvg.ps1`. Design rules and the supported SVG subset: `.claude\skills\add-revit-feature\reference\ribbon-icons.md`. Show the icon design in the UI preview (ribbon mock-up).
-- `Test-AddinConventions.ps1` enforces these rules (R1-R8) and runs inside `Build-AllVersions.ps1`.
+- **Every window has the ribbon button's icon.** Each WPF window (main, secondary dialogs, the `PanelHostWindow` fallback) calls `SvgIcon.Apply(this, "<name>")` in its constructor, with the icon name of the push button that opens it - title bar, Alt+Tab and ribbon show the same SVG design (rule R9). A docked Revit pane and a `TaskDialog` have no icon of their own. The UI preview shows the icon in the window's title bar.
+- **ONE DLL: every extra file is an embedded resource.** Nothing the main DLL needs is shipped as a file beside it (rule R10). Data files, templates, families, shared parameter files ... go into the shared project's `Embedded resource\` folder and are read with `EmbeddedFiles.Open` / `ReadText` / `Extract` (a temporary path for Revit API calls that need one). Third-party NuGet DLLs are embedded automatically at build time and loaded by `EmbeddedAssemblies` (registered in `ExtApp` and `CommandBase`); never copy them next to the add-in. Native (C++) libraries are the exception the build warns about: embed them and extract before use. The `.addin`, `PackageContents.xml` and the installer logo stay files because Revit and the installer read them from disk.
+- `Test-AddinConventions.ps1` enforces these rules (R1-R10) and runs inside `Build-AllVersions.ps1`.
 
 ## Non-negotiable rules
 
@@ -93,6 +126,9 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 ## Quick commands (PowerShell, from the repository root)
 
 ```powershell
+# first on a new computer: what is missing? (reports only, installs nothing)
+.\tools\Test-Prerequisites.ps1
+
 # once per machine: copy Revit DLLs from the installed Revit versions
 .\.claude\skills\create-revit-addin\scripts\Get-RevitReferences.ps1
 
@@ -100,7 +136,7 @@ Order of work: intake → summary → **UI preview → approval** → scaffold �
 .\.claude\skills\create-revit-addin\scripts\New-UiPreview.ps1 -Name "My Addin" -UiType Modeless -Open
 
 # new add-in (scaffold + conventions check + build everything, no deploy)
-.\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "My Addin" -Vendor "My Company" -VendorId MYCO `
+.\.claude\skills\create-revit-addin\scripts\New-RevitAddin.ps1 -ProductName "My Addin" -Vendor "My Company" `
     -ContactEmail "support@example.com" -Website "https://example.com" -UiType Dockable -Theme Auto -TabName "Add-Ins" -Build
 
 # after adding/removing files in <Prefix>.SharedProject

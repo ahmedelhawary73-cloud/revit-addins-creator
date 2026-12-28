@@ -11,6 +11,7 @@ namespace __NAMESPACE__
         {
             InitializeComponent();
             ThemeManager.Apply(this);
+            SvgIcon.Apply(this, "main");   // same icon as the ribbon button
             _handler = handler;
 
             TitleText.Text = ExtApp.ProductName;

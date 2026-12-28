@@ -31,6 +31,23 @@ namespace __NAMESPACE__
             }
         }
 
+        /// <summary>
+        /// Sets the title bar (and Alt+Tab) icon of a window to the SAME design as the ribbon button that opens it.
+        /// Every window calls this in its constructor. Never throws (a problem is logged).
+        /// </summary>
+        public static void Apply(System.Windows.Window window, string iconName)
+        {
+            try
+            {
+                SvgRenderer.Warn = Logger.Warn;
+                window.Icon = SvgRenderer.Render(LoadText(iconName), LargeSize);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Could not draw the window icon '" + iconName + "' from its SVG", ex);
+            }
+        }
+
         /// <summary>Reads the embedded SVG text of Resources\Icons\&lt;iconName&gt;.svg.</summary>
         public static string LoadText(string iconName)
         {

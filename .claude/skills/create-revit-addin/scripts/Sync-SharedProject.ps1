@@ -50,8 +50,14 @@ foreach ($f in $files) {
     $inEmbedded  = $rel -like 'Embedded resource\*'
     $inResources = $rel -like 'Resources\*'
 
-    if ($inEmbedded) {
-        $lines.Add("    <EmbeddedResource Include=`"$(Inc $rel)`" />")
+    if ($inEmbedded -and (Test-Path (Join-Path $shDir.FullName 'Core\EmbeddedFiles.cs'))) {
+        # predictable name ("Embedded/<path inside the folder>") that EmbeddedFiles.Open loads
+        $lines.Add("    <EmbeddedResource Include=`"$(Inc $rel)`">")
+        $lines.Add("      <LogicalName>Embedded/$($rel.Substring('Embedded resource\'.Length).Replace('\', '/'))</LogicalName>")
+        $lines.Add("    </EmbeddedResource>")
+    }
+    elseif ($inEmbedded) {
+        $lines.Add("    <EmbeddedResource Include=`"$(Inc $rel)`" />")   # older add-ins: keep their resource names
     }
     elseif ($ext -eq '.svg' -and $rel -like 'Resources\Icons\*') {
         # ribbon icon designs: embedded under a predictable name ("Icons.<file>") that SvgIcon.Apply loads

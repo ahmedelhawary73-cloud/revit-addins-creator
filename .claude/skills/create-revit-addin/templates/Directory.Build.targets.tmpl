@@ -34,6 +34,40 @@
   </PropertyGroup>
 
   <!--
+    ONE DLL: every third-party DLL is embedded as "Dependencies.<name>.dll" (satellites: "Dependencies.<culture>\<name>.dll")
+    and is not copied to the output; Core\EmbeddedAssemblies.cs loads it at run time. Revit's DLLs are Private=False,
+    so they are never included. Native (C++) libraries cannot be loaded this way: they stay in the output, with a warning.
+  -->
+  <Target Name="EmbedDependencies" AfterTargets="ResolveReferences" Condition="'$(RevitYear)' != ''">
+    <ItemGroup>
+      <_Dep Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+      <_DepNative Include="@(_Dep)" Condition="$([System.String]::new('%(_Dep.DestinationSubDirectory)').Contains('native'))" />
+      <_Dep Remove="@(_DepNative)" />
+      <_DepRuntime Include="@(_Dep)" Condition="$([System.String]::new('%(_Dep.DestinationSubDirectory)').StartsWith('runtimes'))" />
+      <_Dep Remove="@(_DepRuntime)" />
+      <_DepWin Include="@(_DepRuntime)" Condition="$([System.String]::new('%(_DepRuntime.DestinationSubDirectory)').StartsWith('runtimes\win'))" />
+    </ItemGroup>
+    <ItemGroup>
+      <_DepPlain Include="@(_Dep)" />
+      <!-- the Windows build of a package (runtimes\win...) replaces its portable placeholder of the same name -->
+      <_DepPlain Remove="@(_DepWin)" MatchOnMetadata="Filename" />
+      <EmbeddedResource Include="@(_DepPlain)">
+        <LogicalName>Dependencies.%(_DepPlain.DestinationSubDirectory)%(_DepPlain.Filename).dll</LogicalName>
+        <WithCulture>false</WithCulture>
+      </EmbeddedResource>
+      <EmbeddedResource Include="@(_DepWin)">
+        <LogicalName>Dependencies.%(_DepWin.Filename).dll</LogicalName>
+        <WithCulture>false</WithCulture>
+      </EmbeddedResource>
+      <!-- nothing but native libraries is copied next to the add-in DLL -->
+      <_DepNotNeeded Include="@(ReferenceCopyLocalPaths)" />
+      <_DepNotNeeded Remove="@(_DepNative)" />
+      <ReferenceCopyLocalPaths Remove="@(_DepNotNeeded)" />
+    </ItemGroup>
+    <Warning Condition="'@(_DepNative)' != ''" Text="Native library not embedded: @(_DepNative->'%(Filename)%(Extension)', ', '). Put it in 'Embedded resource', extract it with EmbeddedFiles.Extract and load it before use." />
+  </Target>
+
+  <!--
     Dev convenience: after a Debug build copy the add-in into the Autodesk bundle so Revit loads it.
       %APPDATA%\Autodesk\ApplicationPlugins\__PRODUCT__.bundle\
         PackageContents.xml

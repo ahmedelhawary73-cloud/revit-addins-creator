@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+
+namespace __NAMESPACE__
+{
+    /// <summary>
+    /// The add-in ships as ONE DLL: third-party DLLs are embedded in it at build time ("Dependencies.&lt;name&gt;.dll",
+    /// see Directory.Build.targets) and loaded from there when .NET asks for them. Registered by the static
+    /// constructors of ExtApp and CommandBase, so it also works with Add-In Manager (where OnStartup never runs).
+    /// </summary>
+    public static class EmbeddedAssemblies
+    {
+        private const string Prefix = "Dependencies.";
+        private static readonly Dictionary<string, Assembly> Loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object Sync = new object();
+        private static bool _registered;
+
+        public static void Register()
+        {
+            lock (Sync)
+            {
+                if (_registered) return;
+                _registered = true;
+                AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+            }
+        }
+
+        private static Assembly Resolve(object sender, ResolveEventArgs args)
+        {
+            try
+            {
+                var wanted = new AssemblyName(args.Name);
+                string culture = wanted.CultureInfo == null ? "" : wanted.CultureInfo.Name;
+                string resource = Prefix + (culture.Length == 0 ? "" : culture + "\\") + wanted.Name + ".dll";
+
+                lock (Sync)
+                {
+                    // answer only for this add-in and the libraries it loaded: other add-ins keep their own versions
+                    Assembly self = Assembly.GetExecutingAssembly();
+                    Assembly asking = args.RequestingAssembly;
+                    if (asking != null && asking != self && !Loaded.ContainsValue(asking)) return null;
+
+                    Assembly found;
+                    if (Loaded.TryGetValue(resource, out found)) return found;
+                    using (Stream s = self.GetManifestResourceStream(resource))
+                    {
+                        if (s == null) return null;
+                        using (var bytes = new MemoryStream())
+                        {
+                            s.CopyTo(bytes);
+                            found = Assembly.Load(bytes.ToArray());
+                        }
+                    }
+                    Loaded[resource] = found;
+                    return found;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Could not load the embedded library '" + args.Name + "'", ex);
+                return null;
+            }
+        }
+    }
+}

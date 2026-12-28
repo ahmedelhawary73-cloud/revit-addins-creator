@@ -12,7 +12,10 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 - **One Ctrl+Z per command** - all model changes go through `RevitTx` (`Transaction` / `TransactionGroup.Assimilate`).
 - **UI of your choice** - normal modal WPF window, modeless window, dockable panel, or no UI.
 - **Your ribbon tab** - the Add-Ins tab by default, or another tab you name; an existing tab or panel is reused instead of causing an error.
+- **A progress record** - `PROGRESS.md` in each add-in folder, so another agent or a new session can continue where the last one stopped.
 - **SVG ribbon icons** - buttons are designed as `.svg` files and drawn at startup (no PNG button images); the installer logo `.ico` is drawn from the same SVG.
+- **Matching window icons** - every window shows the same icon as its ribbon button.
+- **One DLL** - extra files and third-party libraries are embedded in the add-in DLL.
 - **Light / dark theme** (follows Revit 2024+ / Windows, or fixed).
 - **One MSI installer** (built with WiX v5 through `dotnet build` - no Visual Studio needed) in `<Name> INSTALLER\Final Installers\`. Its first screen asks **Current user only** (no admin, `%APPDATA%\Autodesk\ApplicationPlugins`) or **All users** (admin, `%ProgramData%\Autodesk\ApplicationPlugins`), and it removes previous versions.
 - A **UI preview and approval step** before any code is written: the agent shows an interactive mock-up of the window, waits for your approval, and after the build renders the real window (light and dark) so you can compare.
@@ -33,6 +36,11 @@ Ask the agent for a new add-in; it interviews you (add-in name, vendor, contact 
 ```powershell
 git clone <this repository>
 cd "Revit Add-Ins Creator"
+```
+Check that your computer is ready (it reports what is missing and how to fix it; your AI agent runs it too and asks before installing anything):
+
+```powershell
+.\tools\Test-Prerequisites.ps1
 ```
 Optional: refresh or add Revit years from your installed Revit versions with `.\.claude\skills\create-revit-addin\scripts\Get-RevitReferences.ps1`.
 The Revit API / UI DLLs for each year are included in `Revit Api References\`, so nothing more is needed to build. `Get-RevitReferences.ps1` refreshes or adds years from the Revit versions installed on your machine. Years that have no DLLs are skipped.

@@ -14,7 +14,7 @@ Add-In Manager (Autodesk's SDK tool or an open-source equivalent) loads a copy o
 # a specific year:  -Years 2024      several: -Years 2023,2024
 ```
 
-- Output: `OutPut\<Add-in name>\AddInManager\<year>\<Assembly>.dll` (+ any dependency DLLs; the PDB is embedded). **Every build replaces this same file** - never hand the user a new path per build. The script prints the full path per Revit year.
+- Output: `OutPut\<Add-in name>\AddInManager\<year>\<Assembly>.dll` (one file: third-party DLLs and the PDB are embedded; an older add-in may have dependency DLLs beside it). **Every build replaces this same file** - never hand the user a new path per build. The script prints the full path per Revit year.
 - **Default years** = the Revit versions installed on this machine that the add-in supports (falls back to all years if none is found).
 - Debug build with PDB (so a debugger attached to `Revit.exe` can hit breakpoints), no deployment: nothing is copied into `%APPDATA%\Autodesk` and the normal `bin\` outputs, the `.addin` and the installer are untouched.
 - The **file name never changes**, only the assembly name *inside* it (`<Assembly>_dev<timestamp>`). That is deliberate: a second copy with the *same* assembly name would make WPF load XAML / theme resources from the first copy, so edited windows would keep their old layout. Namespace, class and command names do not change. If Revit holds the file, the script renames it aside (`*.old_*`, removed on a later run) and writes the new one at the same path.
@@ -33,7 +33,7 @@ Saves `<name>-Light.png` and `<name>-Dark.png` (default folder `%TEMP%\xaml-rend
 2. **Add-Ins tab → External Tools → Add-In Manager** (Manual mode).
 3. **Load** (once) → pick the printed `<Assembly>.dll`. The list shows every command (`ShowWindowCommand`, `ApplyCommand`, …).
 4. Select the command → **Run**. A UI add-in has **one** command (`ShowWindowCommand`, `ShowPanelCommand` or `HelloCommand`) that opens the whole UI; everything else is a button inside that window. Logs go to `%LOCALAPPDATA%\<Vendor>\<Product>\Logs` (the *Open log* button in the window opens that folder).
-5. After a code change: run the script again, then **Run** the command again - same path, nothing new to pick. If the old behaviour still shows (some Add-In Manager forks read the file only on Load), press **Load** on the same file. Older copies stay in memory until Revit restarts (that is how .NET works).
+5. After a code change: run the script again, then **Run** the command again - same path, nothing new to pick. Record the user's test result in the add-in's `PROGRESS.md`. If the old behaviour still shows (some Add-In Manager forks read the file only on Load), press **Load** on the same file. Older copies stay in memory until Revit restarts (that is how .NET works).
 
 Debugging: Visual Studio → *Debug → Attach to Process → Revit.exe*, then run the command.
 

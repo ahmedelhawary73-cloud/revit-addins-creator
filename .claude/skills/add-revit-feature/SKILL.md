@@ -20,10 +20,10 @@ If the request changes anything the user sees or clicks, however small (button, 
 
 ## Workflow
 
-1. Read `app\ExtApp.cs`, `Revit\MultiMethod.cs`, `Core\RevitTx.cs`, an existing command, and match the style.
+1. Read `PROGRESS.md` of the add-in first (create it from `create-revit-addin\templates\PROGRESS.md.tmpl` if it is missing, replacing every `__TOKEN__` and setting the real stage) and keep it updated as you go, and always before ending a turn. Then read `app\ExtApp.cs`, `Revit\MultiMethod.cs`, `Core\RevitTx.cs`, an existing command, and match the style.
 2. (UI changes: only after the preview is approved.) Write the code in the shared project.
 3. `.\.claude\skills\create-revit-addin\scripts\Sync-SharedProject.ps1 -SolutionRoot "OutPut\<ProductName>"` after adding/removing files (never hand-edit the `.projitems`).
-4. `.\.claude\skills\create-revit-addin\scripts\Build-AllVersions.ps1 -SolutionRoot "OutPut\<ProductName>"` - convention check + Debug/Release for every year; fix until all PASS. **Compiling every year is the authority** on whether an API exists.
+4. If the user already received a build of this add-in, raise its version once for this request: `.\.claude\skills\create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot "OutPut\<ProductName>"` (AGENTS.md, "VERSION"). Then `.\.claude\skills\create-revit-addin\scripts\Build-AllVersions.ps1 -SolutionRoot "OutPut\<ProductName>"` - convention check + Debug/Release for every year; fix until all PASS. **Compiling every year is the authority** on whether an API exists.
 5. Offer the user a DLL to try in a running Revit: `.\.claude\skills\test-revit-addin\scripts\Build-ForAddInManager.ps1 -SolutionRoot "OutPut\<ProductName>"` (see the `test-revit-addin` skill for the load steps).
 6. Report what was built, and say explicitly that it was not run inside Revit unless it was.
 
@@ -52,7 +52,8 @@ If the request changes anything the user sees or clicks, however small (button, 
 - Never keep `Document`/`UIDocument`/`Element` references in statics across commands.
 - User cancellation (`Autodesk.Revit.Exceptions.OperationCanceledException`) is handled by `CommandBase` → `Result.Cancelled`.
 - New command = new class + button in `ExtApp.cs` (`PushButtonData(name, text, AssemblyPath, typeof(X).FullName)`), then Sync + build.
-- Third-party NuGet packages: add `PackageReference` to **each** version project csproj (version compatible per TFM). `New-RevitInstaller.ps1` ships DLLs found in the Release outputs; rebuild the installer afterwards.
+- **A new window** calls `SvgIcon.Apply(this, "<name>")` after `ThemeManager.Apply(this)`, with the icon of the ribbon button that opens it (rule R9).
+- **One DLL:** an extra file goes into `Embedded resource\` (then `Sync-SharedProject.ps1`) and is read with `EmbeddedFiles`, never copied next to the DLL (rule R10). Third-party NuGet packages: add `PackageReference` to **each** version project csproj (version compatible per TFM); the build embeds their DLLs and `EmbeddedAssemblies` loads them. An add-in created before this has no `Core\EmbeddedAssemblies.cs`: its package DLLs are still copied and shipped beside it - leave it so unless the user asks to convert it. Rebuild the installer afterwards.
 - Do not change `AssemblyName`, `AddInId`, `FullClassName`, the dockable pane GUID or the installer `UpgradeCode` (in `<Name> INSTALLER\Setup\Package.wxs`) of an existing add-in.
 - Keep the add-in loadable on every selected year: avoid APIs missing in older years unless wrapped in `MultiMethod`.
 - Never put the user's personal data (name, e-mail, paths) into code; vendor data comes from the generated props/PackageContents.

@@ -13,6 +13,7 @@ All the real work is done by PowerShell scripts, so the result is the same which
 
 ## What every tool needs
 
+- Check first with `.\tools\Test-Prerequisites.ps1` (reports only). Installing what is missing needs the user's yes (`AGENTS.md`); a sandboxed agent gives the user the commands instead.
 - Windows, PowerShell 5.1+, .NET SDK 10.x. No Visual Studio needed: the MSIs are built with WiX v5 through `dotnet build`. See the README.
 - Permission to run `dotnet` and PowerShell scripts, to write inside `OutPut\`, and to reach NuGet (first build of net8/net10 downloads targeting packs).
 - The MSI step is plain `dotnet build` (WiX SDK package from NuGet), so it needs no extra permission beyond NuGet access.

@@ -62,7 +62,7 @@ One MSI; its first screen chooses the root folder and the privilege:
 ├─ PackageContents.xml
 └─ Contents\
    ├─ <ProductName>-LOGO.ico
-   └─ 2019 … 2027\  <AssemblyName>.dll (+ dependency DLLs) + <ProductName>.addin
+   └─ 2019 … 2027\  <AssemblyName>.dll (dependencies embedded in it) + <ProductName>.addin
 ```
 
 | Choice on the first screen | `<root>` | Properties | Admin |
@@ -82,6 +82,7 @@ Package behaviour: dual scope (`Scope="perUserOrMachine"`, folder moved to `%APP
 - Same `AssemblyName` in nine projects is intentional; never share an `OutputPath`.
 - Revit 2026/2027 folders lack AdWindows/UIFramework.
 - 2025+ are .NET 8+/10 hosts: `System.Drawing.Common`, `System.Management` are NuGet packages there.
+- One DLL: `CopyLocalLockFileAssemblies=true` plus the `EmbedDependencies` target (Directory.Build.targets) turn every copy-local DLL into the resource `Dependencies.<name>.dll`; a package's `runtimes\win` build replaces its portable placeholder. `EmbeddedAssemblies` answers `AppDomain.AssemblyResolve`, so a version of the same library already loaded by Revit or another add-in is used instead.
 - WPF + shared XAML: `UseWPF=true` everywhere; `Page` items from the projitems compile in every project (verified: resource key `ui/mainwindow.baml`, URI `/<Assembly>;component/ui/mainwindow.xaml`).
 - Installer must use Release outputs and each year's own copy; a year ↔ DLL mismatch is the usual cause of "add-in does not load".
 - Revit locks the add-in DLL while running - Debug post-build copy only warns then; close Revit first.

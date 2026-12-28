@@ -36,6 +36,7 @@ namespace __NAMESPACE__
             ShowInTaskbar = false;
             Content = content;
             ThemeManager.Apply(this);
+            SvgIcon.Apply(this, "main");   // same icon as the ribbon button
             SetResourceReference(BackgroundProperty, "Theme.Background");
         }
     }

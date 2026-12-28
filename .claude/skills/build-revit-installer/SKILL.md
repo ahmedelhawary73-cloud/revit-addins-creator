@@ -42,6 +42,8 @@ Add `KEEPLOGS=1` to keep the log files.
 ## Requirements
 
 - The **.NET SDK** and **NuGet access**: the first build downloads `WixToolset.Sdk` and `WixToolset.UI.wixext` (WiX v5, pinned to 5.0.2 in `New-RevitInstaller.ps1`). **No Visual Studio, no extension, no separate WiX install.**
+- New computer: run `.\tools\Test-Prerequisites.ps1` and ask the user before installing anything (`AGENTS.md`).
+- Record the built MSI (and what was not tested) in the add-in's `PROGRESS.md`.
 - If a build fails: read `<ProductName> INSTALLER\Setup\build.log`. Typical causes: no NuGet access; a Release DLL missing (build Release first); a WiX validation (ICE) error after hand-editing `Package.wxs`.
 - Do not bump WiX to v7 or later without the user's say-so: those versions carry different (Open Source Maintenance Fee) licence terms. v5 stays under MS-RL.
 
@@ -59,7 +61,7 @@ Writes `<ProductName> INSTALLER\Setup\<ProductName> - Setup.wixproj` + `Package.
 - The `UpgradeCode` (and the list of earlier ones) is generated once and **never changed** - it is read back from `Setup\Package.wxs`. Do not delete that folder.
 - Component GUIDs are derived from the UpgradeCode + component id, so they are identical in every version.
 - `ProductCode` is new on every build; `MajorUpgrade` also replaces an equal version number (`AllowSameVersionUpgrades`). Downgrades are blocked with a message.
-- New version: `create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot … -Version x.y.z`, then `Build-Installer.ps1`.
+- Every update of the add-in raises the version first (`create-revit-addin\scripts\Set-AddinVersion.ps1 -SolutionRoot …`; add `-Version x.y.z` only for a number the user chose), then `Build-Installer.ps1`.
 
 ## Verification (state honestly what was and was not done)
 
@@ -69,6 +71,6 @@ Runtime checks - install, upgrade over an older version, the stop message, unins
 
 ## Notes
 
-- Extra DLLs from the Release output (e.g. NuGet packages) are added automatically, Revit's own DLLs never are. Sources are always `bin\Release\<tfm>\`. Package is x64.
+- The add-in is one DLL (third-party libraries are embedded in it). Any DLL that is still in a Release output (a native library, or an older add-in's packages) is added automatically, Revit's own DLLs never are. Sources are always `bin\Release\<tfm>\`. Package is x64.
 - Manufacturer, contact e-mail and website (Add/Remove Programs entry) come from `Directory.Build.props`.
 - Design: dual-scope package (`Scope="perUserOrMachine"`: `ALLUSERS=2`, `MSIINSTALLPERUSER=1`). Components are keyed by a registry value under `HKMU\Software\<Vendor>\<Product>\Installer`. `FindRelatedProducts` is deliberately removed from the UI sequence, because previous versions must be searched after the scope is chosen.
