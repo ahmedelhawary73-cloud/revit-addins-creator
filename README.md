@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="220" alt="Revit Add-Ins Creator logo">
+</p>
+
 # Revit Add-Ins Creator
 
 An AI-agent workspace (for [Claude Code](https://claude.com/claude-code), OpenAI Codex, Google Antigravity and similar agents) that creates **multi-version Revit add-ins - Revit 2019 to 2027 - from one source tree**, with an MSI installer.
